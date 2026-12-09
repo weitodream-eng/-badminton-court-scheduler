@@ -2985,14 +2985,14 @@
     });
     els.voiceToggleBtn.addEventListener('click', () => {
       const on = announcer.toggle();
-      els.voiceToggleBtn.innerHTML = on ? '<span>📢 播報開</span>' : '<span>🔇 播報關</span>';
+      els.voiceToggleBtn.innerHTML = on ? '<span>📢 語音播報：開</span>' : '<span>🔇 語音播報：關</span>';
       els.voiceToggleBtn.classList.toggle('btn-voice-on', on);
       els.voiceToggleBtn.classList.toggle('btn-voice-off', !on);
       showToast(on ? '📢 已開啟排場自動播報兩次' : '🔇 已關閉自動語音播報');
     });
     els.soundToggleBtn.addEventListener('click', () => {
       const on = sound.toggle();
-      els.soundToggleBtn.innerHTML = on ? '<span>🔊 音效開</span>' : '<span>🔇 音效關</span>';
+      els.soundToggleBtn.innerHTML = on ? '<span>🔊 遊戲音效：開</span>' : '<span>🔇 遊戲音效：關</span>';
     });
     els.fullscreenBtn.addEventListener('click', () => {
       sound.playClick();
@@ -3006,7 +3006,7 @@
     document.addEventListener('fullscreenchange', () => {
       els.fullscreenBtn.innerHTML = document.fullscreenElement
         ? '<span>🗗 退出全螢幕</span>'
-        : '<span>⛶ 全螢幕</span>';
+        : '<span>⛶ 進入全螢幕</span>';
     });
     els.backToSetupBtn.addEventListener('click', () => {
       sound.playClick();
