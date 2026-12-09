@@ -1047,7 +1047,7 @@
     const maxAngle = total <= 6 ? 2.4 : total <= 10 ? 1.8 : 1.15;
     const rot = useFan ? clamp(offset * maxAngle, -11, 11) : 0;
     const archY = useFan ? Math.min(18, Math.abs(offset) * Math.abs(offset) * 0.75) : 0;
-    const overlap = compact ? 5 : (total <= 7 ? 4 : total <= 11 ? -10 : total <= 16 ? -18 : -14);
+    const overlap = compact ? 15 : (total <= 7 ? 4 : total <= 11 ? -10 : total <= 16 ? -18 : -14);
 
     card.style.setProperty('--fan-rot', `${rot.toFixed(2)}deg`);
     card.style.setProperty('--fan-y', `${archY.toFixed(1)}px`);
