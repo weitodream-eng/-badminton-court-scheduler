@@ -124,6 +124,10 @@
     hudShuttleBtn: document.getElementById('hudShuttleBtn'),
     hudHistoryCount: document.getElementById('hudHistoryCount'),
     hudPreQueueCount: document.getElementById('hudPreQueueCount'),
+    hamburgerMenuBtn: document.getElementById('hamburgerMenuBtn'),
+    sideMenuBackdrop: document.getElementById('sideMenuBackdrop'),
+    sideMenuDrawer: document.getElementById('sideMenuDrawer'),
+    closeSideMenuBtn: document.getElementById('closeSideMenuBtn'),
     sceneSelect: document.getElementById('sceneSelect'),
     togglePreQueueBtn: document.getElementById('togglePreQueueBtn'),
     autoFillAllBtn: document.getElementById('autoFillAllBtn'),
@@ -2874,7 +2878,41 @@
       }
     });
 
-    // Arena HUD Controls
+    // Hamburger Sidebar Menu (漢堡選單直列側邊欄)
+    const openSideMenu = () => {
+      sound.playClick();
+      els.sideMenuBackdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        els.sideMenuBackdrop.classList.add('is-open');
+        els.sideMenuDrawer.classList.add('is-open');
+      });
+      els.hamburgerMenuBtn.setAttribute('aria-expanded', 'true');
+      els.sideMenuDrawer.setAttribute('aria-hidden', 'false');
+    };
+
+    const closeSideMenu = () => {
+      els.sideMenuBackdrop.classList.remove('is-open');
+      els.sideMenuDrawer.classList.remove('is-open');
+      els.hamburgerMenuBtn.setAttribute('aria-expanded', 'false');
+      els.sideMenuDrawer.setAttribute('aria-hidden', 'true');
+      setTimeout(() => {
+        if (!els.sideMenuDrawer.classList.contains('is-open')) {
+          els.sideMenuBackdrop.classList.add('hidden');
+        }
+      }, 240);
+    };
+
+    els.hamburgerMenuBtn.addEventListener('click', () => {
+      if (els.sideMenuDrawer.classList.contains('is-open')) {
+        closeSideMenu();
+      } else {
+        openSideMenu();
+      }
+    });
+    els.closeSideMenuBtn.addEventListener('click', () => { sound.playClick(); closeSideMenu(); });
+    els.sideMenuBackdrop.addEventListener('click', closeSideMenu);
+
+    // Arena HUD Controls (inside Vertical Sidebar)
     els.hudShuttleBtn.addEventListener('click', () => {
       state.shuttleCount = (state.shuttleCount || 0) + 1;
       sound.playClick();
@@ -2892,22 +2930,34 @@
       sound.playClick();
       state.preQueueOpen = !state.preQueueOpen;
       renderAll();
+      closeSideMenu();
     });
 
-    els.autoFillAllBtn.addEventListener('click', autoFillAllCourts);
+    els.autoFillAllBtn.addEventListener('click', () => {
+      closeSideMenu();
+      autoFillAllCourts();
+    });
     els.undoBtn.addEventListener('click', performUndo);
-    els.manageRosterBtn.addEventListener('click', () => { sound.playClick(); openRosterModal(); });
-    els.historyBtn.addEventListener('click', () => { sound.playClick(); openHistoryModal(); });
+    els.manageRosterBtn.addEventListener('click', () => {
+      sound.playClick();
+      closeSideMenu();
+      openRosterModal();
+    });
+    els.historyBtn.addEventListener('click', () => {
+      sound.playClick();
+      closeSideMenu();
+      openHistoryModal();
+    });
     els.voiceToggleBtn.addEventListener('click', () => {
       const on = announcer.toggle();
-      els.voiceToggleBtn.textContent = on ? '📢' : '🔇';
+      els.voiceToggleBtn.innerHTML = on ? '<span>📢 語音播報：開</span>' : '<span>🔇 語音播報：關</span>';
       els.voiceToggleBtn.classList.toggle('btn-voice-on', on);
       els.voiceToggleBtn.classList.toggle('btn-voice-off', !on);
       showToast(on ? '📢 已開啟排場自動播報兩次' : '🔇 已關閉自動語音播報');
     });
     els.soundToggleBtn.addEventListener('click', () => {
       const on = sound.toggle();
-      els.soundToggleBtn.textContent = on ? '🔊' : '🔇';
+      els.soundToggleBtn.innerHTML = on ? '<span>🔊 遊戲音效：開</span>' : '<span>🔇 遊戲音效：關</span>';
     });
     els.fullscreenBtn.addEventListener('click', () => {
       sound.playClick();
@@ -2916,17 +2966,25 @@
       } else {
         document.exitFullscreen?.().catch(() => {});
       }
+      closeSideMenu();
     });
     document.addEventListener('fullscreenchange', () => {
-      els.fullscreenBtn.textContent = document.fullscreenElement ? '🗗' : '⛶';
+      els.fullscreenBtn.innerHTML = document.fullscreenElement
+        ? '<span>🗗 退出全螢幕</span>'
+        : '<span>⛶ 進入全螢幕</span>';
     });
     els.backToSetupBtn.addEventListener('click', () => {
       sound.playClick();
+      closeSideMenu();
       openSetupView();
     });
 
-    // Global Ctrl+Z Undo shortcut
+    // Global Keyboard Shortcuts (Ctrl+Z Undo, Esc close sidebar)
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.sideMenuDrawer.classList.contains('is-open')) {
+        closeSideMenu();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         const tag = document.activeElement && document.activeElement.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
