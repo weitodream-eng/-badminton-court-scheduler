@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>羽球爐石｜酒館排場神器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Portrait Orientation Hint (dismissible) -->
+  <div id="portraitHint" class="portrait-hint hidden" role="dialog" aria-label="建議橫置螢幕">
+    <div class="portrait-hint-box">
+      <div class="rotate-icon">📱↻</div>
+      <h2>建議將螢幕橫置</h2>
+      <p>本排場系統採用爐石戰紀橫向酒館介面，橫置螢幕可獲得最佳的球場與手牌拖曳體驗。</p>
+      <button id="dismissPortraitBtn" class="btn-wood">仍以直向繼續</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       PRE-GAME SETUP SCREEN (開始前設定：球場數、報名總人數、羽球等級)
+       ========================================================= -->
+  <section id="setupScreen" class="setup-screen">
+    <div class="setup-backdrop"></div>
+    <div class="setup-panel">
+      <header class="setup-header">
+        <div class="brand-crest">
+          <span class="crest-gem">🏸</span>
+          <div>
+            <h1>羽球爐石 · 酒館排場</h1>
+            <p class="subtitle">設定球場、報名人數與羽球等級，拖曳英雄卡牌即刻開打！</p>
+          </div>
+        </div>
+        <button id="resumeSessionBtn" class="btn-gold-outline hidden">繼續上次賽局</button>
+      </header>
+
+      <div class="setup-grid">
+        <!-- Left Column: Core Parameters -->
+        <div class="setup-col setup-params">
+          <div class="form-card">
+            <label class="field-label">
+              <span>🏟️ 球場數</span>
+              <span class="field-hint">同時開打場地（每場 4 人雙打）</span>
+            </label>
+            <div id="courtCountPicker" class="pill-picker">
+              <button type="button" class="pick-pill" data-courts="1">1 場</button>
+              <button type="button" class="pick-pill active" data-courts="2">2 場</button>
+              <button type="button" class="pick-pill" data-courts="3">3 場</button>
+              <button type="button" class="pick-pill" data-courts="4">4 場</button>
+              <button type="button" class="pick-pill" data-courts="5">5 場</button>
+              <button type="button" class="pick-pill" data-courts="6">6 場</button>
+            </div>
+            <div id="setupCourtModes" class="setup-court-modes" aria-label="各場地對打模式設定"></div>
+          </div>
+
+          <div class="form-card">
+            <label class="field-label" for="playerCountInput">
+              <span>👥 報名總人數</span>
+              <span class="field-hint">4 ~ 36 人</span>
+            </label>
+            <div class="stepper-row">
+              <button type="button" id="decPlayerBtn" class="stepper-btn" aria-label="減少人數">−</button>
+              <input type="number" id="playerCountInput" min="4" max="36" value="12" />
+              <button type="button" id="incPlayerBtn" class="stepper-btn" aria-label="增加人數">＋</button>
+              <div class="quick-counts">
+                <button type="button" class="mini-chip" data-count="8">8人</button>
+                <button type="button" class="mini-chip" data-count="12">12人</button>
+                <button type="button" class="mini-chip" data-count="16">16人</button>
+                <button type="button" class="mini-chip" data-count="20">20人</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-card">
+            <label class="field-label">
+              <span>💎 羽球等級設定（台灣 1–18 級）</span>
+              <span class="field-hint">左上角藍寶石顯示等級</span>
+            </label>
+            <div id="presetPicker" class="preset-grid">
+              <button type="button" class="preset-btn" data-preset="beginner">
+                <strong>歡樂新手團</strong>
+                <span>Lv. 1–5</span>
+              </button>
+              <button type="button" class="preset-btn active" data-preset="intermediate">
+                <strong>中階主力團</strong>
+                <span>Lv. 5–10</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="advanced">
+                <strong>高階激戰團</strong>
+                <span>Lv. 9–15</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="mixed">
+                <strong>全等級混打</strong>
+                <span>Lv. 3–14</span>
+              </button>
+            </div>
+
+            <div class="level-range-box">
+              <div class="range-pair">
+                <label>最低等級 <strong id="minLevelVal">5</strong></label>
+                <input type="range" id="minLevelRange" min="1" max="18" value="5" />
+              </div>
+              <div class="range-pair">
+                <label>最高等級 <strong id="maxLevelVal">10</strong></label>
+                <input type="range" id="maxLevelRange" min="1" max="18" value="10" />
+              </div>
+              <div class="range-actions">
+                <button type="button" id="randomizeLevelsBtn" class="btn-wood-sm">🎲 依區間隨機分配等級</button>
+                <button type="button" id="uniformLevelBtn" class="btn-wood-sm">⚖️ 全部設為平均等級</button>
+              </div>
+            </div>
+
+            <div class="rarity-legend">
+              <span class="legend-item common"><i></i>1–4 初階</span>
+              <span class="legend-item rare"><i></i>5–8 中階</span>
+              <span class="legend-item epic"><i></i>9–12 高階</span>
+              <span class="legend-item legendary"><i></i>13–18 傳說</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Player Roster & Individual Levels -->
+        <div class="setup-col setup-roster">
+          <div class="roster-header">
+            <div>
+              <h3>📜 報名英雄名單 (<span id="rosterCountBadge">12</span> 人)</h3>
+              <p>可修改姓名、羽球等級，並設定雙人綁定（排 A 自動帶 B 上場）</p>
+            </div>
+            <button type="button" id="toggleImportBtn" class="btn-wood-sm">📋 貼上 LINE 名單</button>
+          </div>
+
+          <div id="importBox" class="import-box hidden">
+            <textarea id="importTextarea" rows="4" placeholder="每行一位球友，可附等級數字，例如：&#10;1. 阿明 8&#10;2. 小芸 Lv6&#10;大華 12&#10;凱文"></textarea>
+            <div class="import-actions">
+              <span class="import-hint">自動偵測姓名與等級，未標註等級者將依左側區間分配</span>
+              <div>
+                <button type="button" id="cancelImportBtn" class="btn-wood-sm">取消</button>
+                <button type="button" id="applyImportBtn" class="btn-gold-sm">匯入名單</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="setupRosterList" class="setup-roster-list"></div>
+        </div>
+      </div>
+
+      <footer class="setup-footer">
+        <div class="setup-summary" id="setupSummaryText">
+          2 面球場・12 位報名球友・等級 5–10 級
+        </div>
+        <button type="button" id="startArenaBtn" class="btn-hero-start">
+          <span>⚔️ 進入酒館・開始排場</span>
+        </button>
+      </footer>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       MAIN LANDSCAPE ARENA (爐石戰紀風格橫置主畫面)
+       ========================================================= -->
+  <div id="arenaApp" class="app-shell hidden">
+    <!-- Top Tavern HUD -->
+    <header class="tavern-hud">
+      <div class="hud-left">
+        <div class="hud-brand">
+          <span class="hud-emblem">🏸</span>
+          <span class="hud-title">羽球爐石</span>
+        </div>
+        <div class="hud-stats">
+          <span class="stat-pill">🏟️ <b id="hudCourts">2</b> 場</span>
+          <span class="stat-pill">👥 <b id="hudTotal">12</b> 人</span>
+          <span class="stat-pill waiting">🃏 等候 <b id="hudWaiting">12</b></span>
+          <span class="stat-pill matches">🏆 已完賽 <b id="hudMatches">0</b> 場</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <div class="scene-switcher" title="切換酒館／宇宙銀河／賽博龐克／羅馬競技場場景">
+          <select id="sceneSelect" class="scene-select" aria-label="切換場景主題">
+            <option value="tavern">🍺 經典酒館</option>
+            <option value="galaxy">🌌 宇宙銀河</option>
+            <option value="cyberpunk">⚡ 賽博龐克</option>
+            <option value="colosseum">🏛️ 羅馬競技場</option>
+          </select>
+        </div>
+        <button type="button" id="togglePreQueueBtn" class="btn-hud btn-prequeue-toggle" title="展開或收合預排上場區">
+          ⏳ 預排 (<span id="hudPreQueueCount">0</span>)
+        </button>
+        <button type="button" id="autoFillAllBtn" class="btn-hud btn-hud-gold" title="依最少上場次數、雙人綁定與實力平衡自動排滿空場">
+          ✨ 智慧排場
+        </button>
+        <button type="button" id="manageRosterBtn" class="btn-hud" title="管理自動開打模式、雙人綁定、臨打加人或暫休">
+          ⚙️ 管理／綁定
+        </button>
+        <button type="button" id="historyBtn" class="btn-hud" title="查看對戰與上場紀錄">
+          📜 戰績 (<span id="hudHistoryCount">0</span>)
+        </button>
+        <button type="button" id="voiceToggleBtn" class="btn-hud btn-voice-on" title="排人上場自動語音播報兩次（開/關）">
+          📢 播報開
+        </button>
+        <button type="button" id="soundToggleBtn" class="btn-hud btn-icon" title="音效開關" aria-label="音效開關">
+          🔊
+        </button>
+        <button type="button" id="backToSetupBtn" class="btn-hud btn-danger-soft" title="回到開局設定">
+          ↺ 重設
+        </button>
+      </div>
+    </header>
+
+    <!-- Middle Battlefield: Scene Side Wings + Pre-Schedule Queue + Badminton Courts -->
+    <main class="arena-stage" id="arenaStage">
+      <div id="sceneWingLeft" class="scene-wing left" aria-hidden="true"></div>
+      <div id="sceneWingRight" class="scene-wing right" aria-hidden="true"></div>
+
+      <div class="arena-center-column">
+        <!-- Pre-Schedule Queue Strip (預排上場區) -->
+        <section id="preQueueBar" class="prequeue-bar" aria-label="預排上場區">
+          <div class="prequeue-left">
+            <div class="prequeue-title-row">
+              <span class="prequeue-badge">⏳ 預排上場</span>
+              <div id="preQueueTabs" class="prequeue-tabs"></div>
+              <button type="button" id="addPreQueueBtn" class="btn-pq-mini" title="新增下一組預排">＋組</button>
+            </div>
+            <div class="prequeue-sub" id="preQueueSubHint">拖曳手牌到此預先排隊，有空場時一鍵或完賽自動遞補</div>
+          </div>
+
+          <div id="preQueueSlots" class="prequeue-slots">
+            <!-- 4 draggable pre-queue slots rendered dynamically -->
+          </div>
+
+          <div class="prequeue-actions">
+            <button type="button" id="autoFillPreQueueBtn" class="btn-pq" title="依最少場次與綁定自動預排本組">✨ 智慧預排</button>
+            <button type="button" id="deployPreQueueBtn" class="btn-pq btn-pq-deploy" title="將此預排組別立刻送上空場">🚀 立即上場</button>
+            <button type="button" id="clearPreQueueBtn" class="btn-pq btn-pq-clear" title="清空或刪除此預排組">清空</button>
+          </div>
+        </section>
+
+        <div class="arena-table-rim">
+          <div id="courtsGrid" class="courts-grid" data-courts="2">
+            <!-- Dynamically rendered courts -->
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom-Center Hand Dock: Player Cards (卡牌位在橫置螢幕中下方) -->
+    <section class="hand-dock" id="handDock" aria-label="等候區球員手牌">
+      <div class="hand-side-panel left">
+        <div class="deck-counter">
+          <span class="deck-label">等候手牌</span>
+          <strong id="handCountNum">12</strong>
+        </div>
+        <div class="sort-pills" id="sortPills">
+          <button type="button" class="sort-pill active" data-sort="played">少場優先</button>
+          <button type="button" class="sort-pill" data-sort="levelDesc">等級高→低</button>
+          <button type="button" class="sort-pill" data-sort="levelAsc">等級低→高</button>
+        </div>
+      </div>
+
+      <div class="hand-center-area">
+        <button type="button" id="handScrollLeft" class="hand-scroll-btn left hidden" aria-label="向左捲動手牌">‹</button>
+        <div class="hand-viewport" id="handViewport">
+          <div class="hand-cards" id="handCards">
+            <!-- Dynamically rendered Hearthstone player cards -->
+          </div>
+        </div>
+        <button type="button" id="handScrollRight" class="hand-scroll-btn right hidden" aria-label="向右捲動手牌">›</button>
+      </div>
+
+      <div class="hand-side-panel right">
+        <div class="card-legend-mini">
+          <div><span class="mini-gem level">8</span> 左上：羽球等級</div>
+          <div><span class="mini-gem played">2</span> 右上：已上場次數</div>
+        </div>
+        <div id="selectedHintBox" class="selected-hint-box">
+          點選或拖曳卡牌至球場
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Floating Drag Ghost Layer -->
+  <div id="dragLayer" class="drag-layer hidden"></div>
+
+  <!-- Live Voice Broadcast Banner (語音播報中提示條) -->
+  <div id="broadcastBanner" class="broadcast-banner hidden" role="status" aria-live="polite">
+    <span class="broadcast-icon">📢</span>
+    <span id="broadcastPassBadge" class="broadcast-pass">第 1/2 次</span>
+    <span id="broadcastText" class="broadcast-text"></span>
+    <button type="button" id="stopBroadcastBtn" class="broadcast-stop" title="停止播報" aria-label="停止播報">✕</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- =========================================================
+       MODAL: ROSTER & BINDING MANAGER (雙人綁定 / 臨打加人 / 改等級 / 暫休)
+       ========================================================= -->
+  <div id="rosterModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-wide">
+      <header class="modal-header">
+        <h2>⚙️ 排場設定・球員與雙人綁定管理</h2>
+        <button type="button" class="modal-close" data-close="rosterModal">✕</button>
+      </header>
+      <div class="modal-body">
+        <!-- Court & Queue Automation Settings -->
+        <div class="mgr-settings-panel">
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>⚔️ 場地滿員（4人）開打模式</strong>
+              <span>預設滿 4 人即自動開打計時並播報；切換手動則需自行點選「開打！」</span>
+            </div>
+            <div class="seg-toggle" role="group" aria-label="場地滿員開打模式">
+              <button type="button" id="autoStartAutoBtn" class="seg-btn active">自動開打</button>
+              <button type="button" id="autoStartManualBtn" class="seg-btn">手動開打</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>🚀 完賽後自動遞補「預排上場」</strong>
+              <span>球場按下「完賽下場」時，自動將第 1 順位預排組別送上該球場</span>
+            </div>
+            <div class="seg-toggle" role="group" aria-label="完賽自動遞補預排">
+              <button type="button" id="autoPromoteOnBtn" class="seg-btn active">自動遞補</button>
+              <button type="button" id="autoPromoteOffBtn" class="seg-btn">手動派場</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>⏱️ 是否最佳化每組上場時間？</strong>
+              <span>開啟後，智慧排場／補位會優先讓累計上場時間少者上場，並避開已長時間重複對打或搭檔的組合</span>
+            </div>
+            <div class="seg-toggle" role="group" aria-label="是否最佳化每組上場時間">
+              <button type="button" id="optComboTimeOnBtn" class="seg-btn active">開啟最佳化</button>
+              <button type="button" id="optComboTimeOffBtn" class="seg-btn">關閉</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="activeBindingsBar" class="active-bindings-bar hidden"></div>
+        <form id="addPlayerForm" class="add-player-bar">
+          <input type="text" id="newPlayerName" placeholder="輸入新球友姓名..." maxlength="10" required />
+          <label class="inline-lv">
+            等級
+            <input type="number" id="newPlayerLevel" min="1" max="18" value="7" required />
+          </label>
+          <button type="submit" class="btn-gold-sm">＋ 加入手牌</button>
+        </form>
+        <div id="modalRosterList" class="modal-roster-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: MATCH HISTORY & COMBO TIME STATS (對戰紀錄與組合對打時間)
+       ========================================================= -->
+  <div id="historyModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-wide">
+      <header class="modal-header">
+        <h2>📜 酒館戰績・組合對打時間與上場統計</h2>
+        <button type="button" class="modal-close" data-close="historyModal">✕</button>
+      </header>
+      <div class="modal-body history-layout-3">
+        <div class="history-section">
+          <h3>👤 個人上場次數與總時間</h3>
+          <div id="statsSummaryList" class="stats-summary-list"></div>
+        </div>
+        <div class="history-section">
+          <h3>⏱️ 組合對打時間統計</h3>
+          <div class="combo-tabs" id="comboStatsTabs">
+            <button type="button" class="combo-tab active" data-combo-tab="matchups">同場組合</button>
+            <button type="button" class="combo-tab" data-combo-tab="pairs">搭檔組合</button>
+          </div>
+          <div id="comboTimeList" class="combo-time-list"></div>
+        </div>
+        <div class="history-section">
+          <h3>🏆 完賽場次紀錄</h3>
+          <div id="matchHistoryList" class="match-history-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sound.js"></script>
+  <script src="data.js"></script>
+  <script src="scenes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
