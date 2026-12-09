@@ -190,69 +190,47 @@
       </div>
     </header>
 
-    <!-- Slide-out Vertical Sidebar Menu (漢堡選單直列側邊欄) -->
+    <!-- Slide-down Horizontal Menu Bar (漢堡選單橫列展開條) -->
     <div id="sideMenuBackdrop" class="side-menu-backdrop hidden" aria-hidden="true"></div>
-    <aside id="sideMenuDrawer" class="side-menu-drawer" aria-label="功能側邊欄" aria-hidden="true">
-      <header class="side-menu-header">
-        <span class="side-menu-title">🏸 功能選單</span>
-        <button type="button" id="closeSideMenuBtn" class="modal-close" aria-label="關閉側邊欄">✕</button>
-      </header>
-
-      <div class="side-menu-body">
-        <div class="side-menu-group">
-          <div class="side-menu-label">🎨 場景主題</div>
-          <select id="sceneSelect" class="scene-select side-menu-select" aria-label="切換場景主題">
-            <option value="tavern">🍺 經典酒館</option>
-            <option value="galaxy">🌌 宇宙銀河</option>
-            <option value="cyberpunk">⚡ 賽博龐克</option>
-            <option value="colosseum">🏛️ 羅馬競技場</option>
-          </select>
-        </div>
-
-        <div class="side-menu-group">
-          <div class="side-menu-label">⚔️ 排場操作</div>
-          <button type="button" id="autoFillAllBtn" class="side-menu-item btn-hud-gold" title="依最少上場次數、雙人綁定與場地模式自動排滿空場">
-            <span>✨ 智慧排場</span>
-          </button>
-          <button type="button" id="togglePreQueueBtn" class="side-menu-item btn-prequeue-toggle" title="展開或收合預排上場區">
-            <span>⏳ 預排上場</span>
-            <span class="side-item-badge" id="hudPreQueueCount">0</span>
-          </button>
-          <button type="button" id="undoBtn" class="side-menu-item" disabled title="復原上一步操作 (Ctrl+Z)">
-            <span>↩️ 復原上一步</span>
-          </button>
-        </div>
-
-        <div class="side-menu-group">
-          <div class="side-menu-label">📊 設定與戰績</div>
-          <button type="button" id="manageRosterBtn" class="side-menu-item" title="設定開打模式、綁定、性別、收費、用球與臨打">
-            <span>⚙️ 設定</span>
-          </button>
-          <button type="button" id="historyBtn" class="side-menu-item" title="查看 MVP 戰績、組合時間與匯出 LINE 報表">
-            <span>📜 戰績統計</span>
-            <span class="side-item-badge" id="hudHistoryCount">0</span>
-          </button>
-        </div>
-
-        <div class="side-menu-group">
-          <div class="side-menu-label">🔊 播報與顯示</div>
-          <button type="button" id="voiceToggleBtn" class="side-menu-item btn-voice-on" title="排人上場自動語音播報兩次（開/關）">
-            <span>📢 語音播報：開</span>
-          </button>
-          <button type="button" id="soundToggleBtn" class="side-menu-item" title="音效開關" aria-label="音效開關">
-            <span>🔊 遊戲音效：開</span>
-          </button>
-          <button type="button" id="fullscreenBtn" class="side-menu-item" title="切換全螢幕模式（適合平板擺放球館桌面）" aria-label="切換全螢幕">
-            <span>⛶ 進入全螢幕</span>
-          </button>
-        </div>
-      </div>
-
-      <footer class="side-menu-footer">
-        <button type="button" id="backToSetupBtn" class="side-menu-item btn-danger-soft" title="回到開局設定">
-          <span>↺ 重新設定賽局</span>
+    <aside id="sideMenuDrawer" class="side-menu-drawer" aria-label="功能選單列" aria-hidden="true">
+      <div class="side-menu-row">
+        <select id="sceneSelect" class="scene-select side-menu-select" aria-label="切換場景主題">
+          <option value="tavern">🍺 經典酒館</option>
+          <option value="galaxy">🌌 宇宙銀河</option>
+          <option value="cyberpunk">⚡ 賽博龐克</option>
+          <option value="colosseum">🏛️ 羅馬競技場</option>
+        </select>
+        <button type="button" id="autoFillAllBtn" class="side-menu-item btn-hud-gold" title="依最少上場次數、雙人綁定與場地模式自動排滿空場">
+          <span>✨ 智慧排場</span>
         </button>
-      </footer>
+        <button type="button" id="togglePreQueueBtn" class="side-menu-item btn-prequeue-toggle" title="展開或收合預排上場區">
+          <span>⏳ 預排</span>
+          <span class="side-item-badge" id="hudPreQueueCount">0</span>
+        </button>
+        <button type="button" id="undoBtn" class="side-menu-item" disabled title="復原上一步操作 (Ctrl+Z)">
+          <span>↩️ 復原</span>
+        </button>
+        <button type="button" id="manageRosterBtn" class="side-menu-item" title="設定開打模式、綁定、性別、收費、用球與臨打">
+          <span>⚙️ 設定</span>
+        </button>
+        <button type="button" id="historyBtn" class="side-menu-item" title="查看 MVP 戰績、組合時間與匯出 LINE 報表">
+          <span>📜 戰績</span>
+          <span class="side-item-badge" id="hudHistoryCount">0</span>
+        </button>
+        <button type="button" id="voiceToggleBtn" class="side-menu-item btn-voice-on" title="排人上場自動語音播報兩次（開/關）">
+          <span>📢 播報開</span>
+        </button>
+        <button type="button" id="soundToggleBtn" class="side-menu-item" title="音效開關" aria-label="音效開關">
+          <span>🔊 音效開</span>
+        </button>
+        <button type="button" id="fullscreenBtn" class="side-menu-item" title="切換全螢幕模式（適合平板擺放球館桌面）" aria-label="切換全螢幕">
+          <span>⛶ 全螢幕</span>
+        </button>
+        <button type="button" id="backToSetupBtn" class="side-menu-item btn-danger-soft" title="回到開局設定">
+          <span>↺ 重設</span>
+        </button>
+        <button type="button" id="closeSideMenuBtn" class="side-menu-close" aria-label="關閉選單">✕</button>
+      </div>
     </aside>
 
     <!-- Middle Battlefield: Scene Side Wings + Pre-Schedule Queue + Badminton Courts -->
