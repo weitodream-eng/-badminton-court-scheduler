@@ -894,67 +894,359 @@ button {
   display: flex;
   align-items: stretch;
   justify-content: center;
-  padding: 8px clamp(74px, 9.2vw, 152px) 6px;
+  padding: 8px clamp(86px, 11.2vw, 184px) 6px;
   position: relative;
   z-index: 10;
   overflow: hidden;
 }
 
-/* Left & Right Scene Side Wings (螢幕兩側空白處的主題元素點綴) */
+/* Left & Right 3D Clay Miniature Side Wings (螢幕兩側空白處的 3D 微縮點綴 + 動態效果) */
 .scene-wing {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
-  width: clamp(72px, 9vw, 148px);
+  top: 4px;
+  bottom: 4px;
+  width: clamp(84px, 11vw, 180px);
   pointer-events: none;
   z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.92;
   transition: opacity 0.35s ease;
+  perspective: 680px;
 }
 
-.scene-wing.left { left: 4px; }
-.scene-wing.right { right: 4px; }
+.scene-wing.left { left: 2px; }
+.scene-wing.right { right: 2px; }
 
-.wing-svg {
+.wing-3d-stage {
+  position: relative;
   width: 100%;
   height: 100%;
-  max-height: 440px;
+  max-height: 460px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 18px;
+}
+
+.wing-3d-model-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* Soft radial/vertical feathered mask so 3D miniature melts organically into the backdrop */
+.wing-3d-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 18px;
+  -webkit-mask-image: radial-gradient(ellipse 74% 84% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.72) 76%, transparent 98%);
+  mask-image: radial-gradient(ellipse 74% 84% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.72) 76%, transparent 98%);
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.55));
+}
+
+/* Subtle 3D floating / orbital depth breathing */
+@keyframes float3D {
+  0%, 100% { transform: translateY(0px) rotateY(4deg) rotateX(1deg); }
+  50% { transform: translateY(-6px) rotateY(-4deg) rotateX(-1.5deg); }
+}
+
+@keyframes float3DAlt {
+  0%, 100% { transform: translateY(-2px) rotateY(-4deg) rotateX(-1deg); }
+  50% { transform: translateY(5px) rotateY(4deg) rotateX(1.5deg); }
+}
+
+@keyframes orbit3D {
+  0%, 100% { transform: translateY(0px) rotateZ(-1.5deg) rotateY(7deg); }
+  50% { transform: translateY(-9px) rotateZ(1.8deg) rotateY(-7deg); }
+}
+
+@keyframes orbit3DAlt {
+  0%, 100% { transform: translateY(-4px) rotateZ(1.5deg) rotateY(-7deg); }
+  50% { transform: translateY(6px) rotateZ(-1.8deg) rotateY(7deg); }
+}
+
+.anim-float-3d { animation: float3D 6.2s ease-in-out infinite; }
+.anim-float-3d-alt { animation: float3DAlt 6.6s ease-in-out infinite; }
+.anim-orbit-3d { animation: orbit3D 7.2s ease-in-out infinite; }
+.anim-orbit-3d-alt { animation: orbit3DAlt 7.8s ease-in-out infinite; }
+
+/* 1) 燈光亮滅變化 (Volumetric Lamp / Fire / Neon / Cosmic Light Blooms) */
+.fx-lamp-glow {
+  position: absolute;
+  width: 92px;
+  height: 92px;
+  margin-left: -46px;
+  margin-top: -46px;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.fx-lamp-glow.warm {
+  background: radial-gradient(circle, rgba(255, 224, 128, 0.78) 0%, rgba(255, 162, 48, 0.35) 45%, transparent 74%);
+  animation: lampBreathe 3.2s ease-in-out infinite;
+}
+
+.fx-lamp-glow.amber-gem {
+  width: 64px;
+  height: 64px;
+  margin-left: -32px;
+  margin-top: -32px;
+  background: radial-gradient(circle, rgba(255, 232, 148, 0.75) 0%, rgba(255, 145, 24, 0.28) 52%, transparent 76%);
+  animation: lampBreathe 2.6s ease-in-out infinite 0.9s;
+}
+
+.fx-lamp-glow.fire {
+  width: 112px;
+  height: 112px;
+  margin-left: -56px;
+  margin-top: -56px;
+  background: radial-gradient(circle, rgba(255, 210, 96, 0.85) 0%, rgba(255, 96, 20, 0.42) 44%, transparent 74%);
+  animation: firePulse 1.85s ease-in-out infinite;
+}
+
+.fx-lamp-glow.neon-cyan {
+  width: 108px;
+  height: 108px;
+  margin-left: -54px;
+  margin-top: -54px;
+  background: radial-gradient(circle, rgba(0, 245, 255, 0.75) 0%, rgba(0, 174, 255, 0.28) 46%, transparent 74%);
+  animation: neonBlink 3.6s linear infinite;
+}
+
+.fx-lamp-glow.neon-pink {
+  width: 102px;
+  height: 102px;
+  margin-left: -51px;
+  margin-top: -51px;
+  background: radial-gradient(circle, rgba(255, 58, 176, 0.78) 0%, rgba(212, 24, 140, 0.3) 48%, transparent 74%);
+  animation: neonBlink 4.1s linear infinite 1.2s;
+}
+
+.fx-lamp-glow.cosmic {
+  width: 120px;
+  height: 120px;
+  margin-left: -60px;
+  margin-top: -60px;
+  background: radial-gradient(circle, rgba(140, 230, 255, 0.5) 0%, rgba(167, 114, 255, 0.22) 50%, transparent 76%);
+  animation: lampBreathe 4.2s ease-in-out infinite;
+}
+
+.fx-lamp-glow.moon {
+  width: 98px;
+  height: 98px;
+  margin-left: -49px;
+  margin-top: -49px;
+  background: radial-gradient(circle, rgba(255, 242, 168, 0.65) 0%, rgba(255, 206, 94, 0.22) 50%, transparent 74%);
+  animation: lampBreathe 3.8s ease-in-out infinite 0.6s;
+}
+
+@keyframes lampBreathe {
+  0%, 100% { opacity: 0.92; transform: scale(1.06); }
+  42% { opacity: 0.35; transform: scale(0.84); }
+  55% { opacity: 0.78; transform: scale(0.98); }
+  75% { opacity: 0.25; transform: scale(0.8); }
+}
+
+@keyframes firePulse {
+  0%, 100% { opacity: 0.95; transform: scale(1.08) translateY(0); }
+  25% { opacity: 0.52; transform: scale(0.9) translateY(2px); }
+  50% { opacity: 0.88; transform: scale(1.04) translateY(-2px); }
+  72% { opacity: 0.42; transform: scale(0.86) translateY(1px); }
+}
+
+@keyframes neonBlink {
+  0%, 18%, 22%, 62%, 66%, 100% { opacity: 0.88; transform: scale(1.04); }
+  20%, 64% { opacity: 0.08; transform: scale(0.78); }
+  42% { opacity: 0.48; transform: scale(0.94); }
+  65% { opacity: 0.95; transform: scale(1.1); }
+}
+
+/* 2) 旗幟飄揚 (3D Fluttering Pennant Flags for Tavern & Colosseum) */
+.fx-flag-3d {
+  position: absolute;
+  top: 6px;
+  width: 68px;
+  height: 50px;
+  z-index: 6;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.6));
+  perspective: 300px;
+}
+
+.fx-flag-3d.side-left { left: 6px; }
+.fx-flag-3d.side-right { right: 6px; }
+
+.fx-flag-svg {
+  width: 100%;
+  height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.55));
 }
 
-/* Ambient GPU-friendly scene animations */
-@keyframes flickerSoft {
-  0%, 100% { opacity: 0.96; transform: scale(1); }
-  50% { opacity: 0.72; transform: scale(0.97); }
-}
-@keyframes twinkleStar {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.32; transform: scale(0.76); }
-}
-@keyframes floatSlow {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-7px); }
-}
-@keyframes spinSlow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-@keyframes eqPulse {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(0.45); }
+.fx-flag-cloth {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: flagWave3D 2.6s ease-in-out infinite;
 }
 
-.anim-flicker { animation: flickerSoft 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.anim-twinkle { animation: twinkleStar 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.anim-float-slow { animation: floatSlow 5.2s ease-in-out infinite; }
-.anim-float-med { animation: floatSlow 3.6s ease-in-out infinite; }
-.anim-spin-slow { animation: spinSlow 24s linear infinite; transform-box: fill-box; transform-origin: center; }
-.anim-bar-1 { animation: eqPulse 1.3s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom; }
-.anim-bar-2 { animation: eqPulse 1.05s ease-in-out infinite 0.3s; transform-box: fill-box; transform-origin: bottom; }
+.fx-flag-3d.side-right .fx-flag-cloth {
+  animation-delay: 0.6s;
+}
+
+@keyframes flagWave3D {
+  0%, 100% {
+    transform: rotateY(0deg) skewY(0deg) scaleX(1);
+    filter: brightness(1);
+  }
+  25% {
+    transform: rotateY(22deg) skewY(-4deg) scaleX(0.94);
+    filter: brightness(1.14);
+  }
+  50% {
+    transform: rotateY(-12deg) skewY(3.5deg) scaleX(1.02);
+    filter: brightness(0.92);
+  }
+  75% {
+    transform: rotateY(18deg) skewY(-3deg) scaleX(0.96);
+    filter: brightness(1.08);
+  }
+}
+
+/* 3) 流星滑過 (Diagonal Shooting Stars for Galaxy) */
+.fx-meteor {
+  position: absolute;
+  width: 78px;
+  height: 2.5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(190, 236, 255, 0.72) 60%, #ffffff 100%);
+  box-shadow: 0 0 10px rgba(152, 224, 255, 0.9);
+  transform: rotate(28deg) translate3d(-120px, 0, 0);
+  opacity: 0;
+  animation: meteorStreak 4.8s ease-in infinite;
+  z-index: 7;
+}
+
+.fx-meteor::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 10px #9be8ff, 0 0 18px #ffffff;
+}
+
+.fx-meteor.cyan {
+  background: linear-gradient(90deg, rgba(0, 245, 255, 0) 0%, rgba(103, 232, 249, 0.85) 65%, #ffffff 100%);
+}
+
+.fx-meteor.pink {
+  background: linear-gradient(90deg, rgba(240, 171, 252, 0) 0%, rgba(232, 121, 249, 0.85) 65%, #fff5ff 100%);
+}
+
+@keyframes meteorStreak {
+  0%, 72% {
+    opacity: 0;
+    transform: rotate(28deg) translate3d(-110px, 0, 0) scaleX(0.6);
+  }
+  78% {
+    opacity: 1;
+    transform: rotate(28deg) translate3d(15px, 0, 0) scaleX(1.1);
+  }
+  92% {
+    opacity: 0.9;
+    transform: rotate(28deg) translate3d(195px, 0, 0) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(28deg) translate3d(250px, 0, 0) scaleX(0.4);
+  }
+}
+
+/* Twinkling Star Glints */
+.fx-twinkle-star {
+  position: absolute;
+  font-size: 14px;
+  color: #e6f7ff;
+  text-shadow: 0 0 10px #7dd3fc, 0 0 18px #c084fc;
+  animation: twinklePulse 2.8s ease-in-out infinite;
+  z-index: 6;
+}
+
+@keyframes twinklePulse {
+  0%, 100% { opacity: 0.2; transform: scale(0.65) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.25) rotate(22deg); }
+}
+
+/* 4) Rising Embers & Cyber Dots */
+.fx-ember {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  opacity: 0;
+  animation: emberRise 3.4s ease-out infinite;
+  z-index: 7;
+}
+
+.fx-ember.warm {
+  background: #ffe082;
+  box-shadow: 0 0 8px #ffb830;
+}
+
+.fx-ember.fire {
+  background: #ff9c2a;
+  box-shadow: 0 0 9px #ff5500;
+}
+
+@keyframes emberRise {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
+  20% { opacity: 0.95; }
+  80% { opacity: 0.65; }
+  100% { opacity: 0; transform: translate3d(10px, -96px, 0) scale(0.2); }
+}
+
+.fx-cyber-scan {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(0, 245, 255, 0.85), rgba(255, 42, 157, 0.85), transparent);
+  box-shadow: 0 0 12px rgba(0, 245, 255, 0.7);
+  opacity: 0;
+  animation: cyberScanSweep 4.6s linear infinite;
+  z-index: 7;
+}
+
+@keyframes cyberScanSweep {
+  0% { top: 8%; opacity: 0; }
+  12% { opacity: 0.75; }
+  88% { opacity: 0.75; }
+  100% { top: 92%; opacity: 0; }
+}
+
+.fx-cyber-dot {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: emberRise 3.1s linear infinite;
+  z-index: 7;
+}
+.fx-cyber-dot.cyan { background: #00f5ff; box-shadow: 0 0 8px #00f5ff; }
+.fx-cyber-dot.pink { background: #ff2a9d; box-shadow: 0 0 8px #ff2a9d; }
+.fx-cyber-dot.yellow { background: #fcee0a; box-shadow: 0 0 8px #fcee0a; }
 
 .arena-center-column {
   flex: 1;
