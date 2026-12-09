@@ -2501,7 +2501,9 @@ button {
 }
 
 .seg-toggle {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 184px;
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(201, 150, 59, 0.45);
   border-radius: 9px;
@@ -2510,12 +2512,14 @@ button {
 }
 
 .seg-btn {
-  padding: 5px 12px;
+  padding: 5px 8px;
   border-radius: 7px;
   background: transparent;
   color: #cbb590;
   font-size: 12px;
   font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
   transition: all 0.14s ease;
 }
 
