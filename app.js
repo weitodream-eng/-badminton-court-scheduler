@@ -44,6 +44,10 @@
     autoStartWhenFull: true,
     autoPromotePreQueue: true,
     optimizeComboTime: true,
+    avoidBackToBack: true,
+    preferMixedDoubles: false,
+    feePerPlayer: 200,
+    shuttleCount: 0,
     comboStats: { matchups: {}, pairs: {} },
     scene: 'tavern',
     matchHistory: [],
@@ -53,6 +57,9 @@
   };
 
   let activeComboTab = 'matchups';
+  let pendingFinishCourtId = null;
+  const undoStack = []; // [{ label, snapshot }]
+  const MAX_UNDO = 15;
 
   const drag = {
     active: false,
@@ -113,15 +120,19 @@
     hudTotal: document.getElementById('hudTotal'),
     hudWaiting: document.getElementById('hudWaiting'),
     hudMatches: document.getElementById('hudMatches'),
+    hudShuttles: document.getElementById('hudShuttles'),
+    hudShuttleBtn: document.getElementById('hudShuttleBtn'),
     hudHistoryCount: document.getElementById('hudHistoryCount'),
     hudPreQueueCount: document.getElementById('hudPreQueueCount'),
     sceneSelect: document.getElementById('sceneSelect'),
     togglePreQueueBtn: document.getElementById('togglePreQueueBtn'),
     autoFillAllBtn: document.getElementById('autoFillAllBtn'),
+    undoBtn: document.getElementById('undoBtn'),
     manageRosterBtn: document.getElementById('manageRosterBtn'),
     historyBtn: document.getElementById('historyBtn'),
     voiceToggleBtn: document.getElementById('voiceToggleBtn'),
     soundToggleBtn: document.getElementById('soundToggleBtn'),
+    fullscreenBtn: document.getElementById('fullscreenBtn'),
     backToSetupBtn: document.getElementById('backToSetupBtn'),
 
     sceneWingLeft: document.getElementById('sceneWingLeft'),
@@ -147,6 +158,7 @@
     selectedHintBox: document.getElementById('selectedHintBox'),
 
     dragLayer: document.getElementById('dragLayer'),
+    fxLayer: document.getElementById('fxLayer'),
     broadcastBanner: document.getElementById('broadcastBanner'),
     broadcastPassBadge: document.getElementById('broadcastPassBadge'),
     broadcastText: document.getElementById('broadcastText'),
@@ -160,17 +172,38 @@
     autoPromoteOffBtn: document.getElementById('autoPromoteOffBtn'),
     optComboTimeOnBtn: document.getElementById('optComboTimeOnBtn'),
     optComboTimeOffBtn: document.getElementById('optComboTimeOffBtn'),
+    avoidB2BOnBtn: document.getElementById('avoidB2BOnBtn'),
+    avoidB2BOffBtn: document.getElementById('avoidB2BOffBtn'),
+    mixedPrefOnBtn: document.getElementById('mixedPrefOnBtn'),
+    mixedPrefOffBtn: document.getElementById('mixedPrefOffBtn'),
+    feePerPlayerInput: document.getElementById('feePerPlayerInput'),
+    feeSummaryText: document.getElementById('feeSummaryText'),
+    decShuttleBtn: document.getElementById('decShuttleBtn'),
+    incShuttleBtn: document.getElementById('incShuttleBtn'),
+    modalShuttleCount: document.getElementById('modalShuttleCount'),
+    copyLineReportMgrBtn: document.getElementById('copyLineReportMgrBtn'),
     activeBindingsBar: document.getElementById('activeBindingsBar'),
     addPlayerForm: document.getElementById('addPlayerForm'),
     newPlayerName: document.getElementById('newPlayerName'),
+    newPlayerGender: document.getElementById('newPlayerGender'),
     newPlayerLevel: document.getElementById('newPlayerLevel'),
     modalRosterList: document.getElementById('modalRosterList'),
 
     historyModal: document.getElementById('historyModal'),
+    copyLineReportHistBtn: document.getElementById('copyLineReportHistBtn'),
     statsSummaryList: document.getElementById('statsSummaryList'),
     comboStatsTabs: document.getElementById('comboStatsTabs'),
     comboTimeList: document.getElementById('comboTimeList'),
     matchHistoryList: document.getElementById('matchHistoryList'),
+
+    finishMatchModal: document.getElementById('finishMatchModal'),
+    finishModalTitle: document.getElementById('finishModalTitle'),
+    finishTeamANames: document.getElementById('finishTeamANames'),
+    finishTeamBNames: document.getElementById('finishTeamBNames'),
+    finishScoreA: document.getElementById('finishScoreA'),
+    finishScoreB: document.getElementById('finishScoreB'),
+    finishSkipScoreBtn: document.getElementById('finishSkipScoreBtn'),
+    finishConfirmScoreBtn: document.getElementById('finishConfirmScoreBtn'),
   };
 
   // =========================================================================
@@ -229,9 +262,14 @@
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (parsed && parsed.started && Array.isArray(parsed.players) && Array.isArray(parsed.courts)) {
-        parsed.players.forEach((p) => {
+        parsed.players.forEach((p, idx) => {
           if (typeof p.boundToId === 'undefined') p.boundToId = null;
           if (typeof p.totalPlaySec !== 'number') p.totalPlaySec = 0;
+          if (p.gender !== 'M' && p.gender !== 'F') p.gender = idx % 2 === 0 ? 'M' : 'F';
+          if (typeof p.paid !== 'boolean') p.paid = false;
+          if (typeof p.wins !== 'number') p.wins = 0;
+          if (typeof p.losses !== 'number') p.losses = 0;
+          if (typeof p.lastFinishedAt === 'undefined') p.lastFinishedAt = null;
         });
         parsed.courts.forEach((c) => {
           if (typeof c.lastAnnouncedSig === 'undefined') c.lastAnnouncedSig = '';
@@ -247,6 +285,10 @@
         if (typeof parsed.autoStartWhenFull === 'undefined') parsed.autoStartWhenFull = true;
         if (typeof parsed.autoPromotePreQueue === 'undefined') parsed.autoPromotePreQueue = true;
         if (typeof parsed.optimizeComboTime === 'undefined') parsed.optimizeComboTime = true;
+        if (typeof parsed.avoidBackToBack === 'undefined') parsed.avoidBackToBack = true;
+        if (typeof parsed.preferMixedDoubles === 'undefined') parsed.preferMixedDoubles = false;
+        if (typeof parsed.feePerPlayer !== 'number') parsed.feePerPlayer = 200;
+        if (typeof parsed.shuttleCount !== 'number') parsed.shuttleCount = 0;
         if (!parsed.comboStats || typeof parsed.comboStats !== 'object') {
           parsed.comboStats = { matchups: {}, pairs: {} };
         }
@@ -343,6 +385,185 @@
     const set = new Set();
     state.preQueues.forEach((q) => q.slots.forEach((pid) => { if (pid) set.add(pid); }));
     return set;
+  }
+
+  // =========================================================================
+  // UNDO STACK & HEARTHSTONE PARTICLE FX + ANTI-FATIGUE HELPERS
+  // =========================================================================
+  function pushUndo(label) {
+    try {
+      undoStack.push({
+        label,
+        snapshot: JSON.parse(JSON.stringify(state)),
+      });
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      updateUndoButton();
+    } catch (_) {}
+  }
+
+  function updateUndoButton() {
+    if (!els.undoBtn) return;
+    els.undoBtn.disabled = undoStack.length === 0;
+    els.undoBtn.title = undoStack.length
+      ? `復原上一步：${undoStack[undoStack.length - 1].label} (Ctrl+Z)`
+      : '目前無可復原的操作 (Ctrl+Z)';
+  }
+
+  function performUndo() {
+    if (!undoStack.length) {
+      showToast('沒有可復原的操作');
+      return;
+    }
+    const entry = undoStack.pop();
+    state = entry.snapshot;
+    state.selectedPlayerId = null;
+    sound.playReturn();
+    showToast(`↩️ 已復原：${entry.label}`);
+    applyScene(state.scene);
+    renderAll();
+    updateUndoButton();
+  }
+
+  function spawnParticlesAtElement(targetEl, colors = ['#ffe58a', '#ffb830', '#ffffff'], count = 16) {
+    if (!els.fxLayer || !targetEl) return;
+    const rect = targetEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    spawnParticles(cx, cy, colors, count);
+  }
+
+  function spawnParticles(cx, cy, colors = ['#ffe58a', '#ffb830', '#ffffff'], count = 16) {
+    if (!els.fxLayer) return;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('div');
+      p.className = 'fx-particle';
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const dist = 34 + Math.random() * 76;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist - 14;
+      const size = 5 + Math.random() * 6;
+      const color = colors[i % colors.length];
+      p.style.left = `${cx - size / 2}px`;
+      p.style.top = `${cy - size / 2}px`;
+      p.style.width = `${size}px`;
+      p.style.height = `${size}px`;
+      p.style.background = color;
+      p.style.boxShadow = `0 0 10px ${color}`;
+      p.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+      p.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+      els.fxLayer.appendChild(p);
+      setTimeout(() => p.remove(), 720);
+    }
+  }
+
+  function isPlayerCoolingDown(p) {
+    if (!p || p.gamesPlayed <= 0) return false;
+    const justFinishedSeq = state.matchSeq > 0 && p.lastMatchSeq === state.matchSeq;
+    const recentlyFinished = Boolean(p.lastFinishedAt && (Date.now() - p.lastFinishedAt) < 180000);
+    return justFinishedSeq || recentlyFinished;
+  }
+
+  function formatRestStatus(player) {
+    if (player.gamesPlayed <= 0) {
+      return { text: '尚未上場', cls: 'fresh' };
+    }
+    const restSec = player.lastFinishedAt ? Math.max(0, Math.floor((Date.now() - player.lastFinishedAt) / 1000)) : null;
+    if (isPlayerCoolingDown(player)) {
+      return {
+        text: restSec !== null ? `剛下場 休${formatDuration(restSec)}` : '剛打完下場',
+        cls: 'cooling',
+      };
+    }
+    if (restSec !== null) {
+      return {
+        text: `已休 ${formatDuration(restSec)}`,
+        cls: restSec >= 240 ? 'fresh' : '',
+      };
+    }
+    const waitMatches = state.matchSeq - player.lastMatchSeq;
+    return { text: `已休 ${waitMatches} 場`, cls: waitMatches >= 2 ? 'fresh' : '' };
+  }
+
+  function buildLineReportText() {
+    const today = new Date().toLocaleDateString('zh-TW');
+    const activePlayers = state.players.filter((p) => !p.resting);
+    const paidPlayers = state.players.filter((p) => p.paid);
+    const unpaidPlayers = state.players.filter((p) => !p.paid);
+    const collected = paidPlayers.length * (state.feePerPlayer || 0);
+    const expected = state.players.length * (state.feePerPlayer || 0);
+
+    const ranked = [...state.players].sort(
+      (a, b) => (b.wins || 0) - (a.wins || 0) || b.gamesPlayed - a.gamesPlayed || (b.totalPlaySec || 0) - (a.totalPlaySec || 0)
+    );
+    const topMvp = ranked.find((p) => (p.wins || 0) > 0);
+
+    const lines = [
+      `🏸【羽球爐石 場次結算報表】${today}`,
+      `━━━━━━━━━━━━━━`,
+      `🏟️ 球場數：${state.courts.length} 場｜👥 總人數：${state.players.length} 人（活躍 ${activePlayers.length}）`,
+      `🏆 總完賽場數：${state.matchHistory.length} 場｜🏸 本場用球：${state.shuttleCount || 0} 顆`,
+      `💰 場費收款（每人 $${state.feePerPlayer || 0}）：已收 $${collected.toLocaleString()} / 應收 $${expected.toLocaleString()}（${paidPlayers.length}/${state.players.length}人）`,
+    ];
+
+    if (unpaidPlayers.length) {
+      lines.push(`⚠️ 未繳費名單：${unpaidPlayers.map((p) => p.name).join('、')}`);
+    } else {
+      lines.push(`✅ 全員皆已完成繳費！`);
+    }
+
+    if (topMvp) {
+      const mvpTotal = (topMvp.wins || 0) + (topMvp.losses || 0);
+      const mvpRate = mvpTotal ? Math.round(((topMvp.wins || 0) / mvpTotal) * 100) : 0;
+      lines.push(`👑 本場 MVP：${topMvp.name}（${topMvp.wins}勝 ${topMvp.losses}敗・勝率 ${mvpRate}%）`);
+    }
+
+    lines.push(``, `📊 個人上場與戰績：`);
+    ranked.forEach((p, idx) => {
+      const g = p.gender === 'F' ? '♀' : '♂';
+      const wl = (p.wins || 0) + (p.losses || 0) > 0 ? `｜${p.wins}勝${p.losses}敗` : '';
+      const paidMark = p.paid ? '✓已繳' : '未繳';
+      lines.push(`${idx + 1}. ${p.name}(${g}Lv.${p.level})：${p.gamesPlayed}場 (${formatDuration(p.totalPlaySec || 0)})${wl} [${paidMark}]`);
+    });
+
+    const topCombos = Object.values(state.comboStats.matchups || {})
+      .sort((a, b) => b.totalSec - a.totalSec)
+      .slice(0, 3);
+    if (topCombos.length) {
+      lines.push(``, `⏱️ 同場最久組合 Top 3：`);
+      topCombos.forEach((c, i) => {
+        lines.push(`${i + 1}. ${c.names.join('・')}（${c.matches}場・${formatDuration(c.totalSec)}）`);
+      });
+    }
+
+    return lines.join('\n');
+  }
+
+  async function copyLineReport() {
+    const text = buildLineReportText();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        throw new Error('fallback');
+      }
+      sound.playClick();
+      showToast('📋 已複製 LINE 結算報表，可直接貼到群組！');
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        sound.playClick();
+        showToast('📋 已複製 LINE 結算報表！');
+      } catch (__) {
+        showToast('複製失敗，請允許瀏覽器剪貼簿權限');
+      }
+      ta.remove();
+    }
   }
 
   // =========================================================================
@@ -549,6 +770,7 @@
       setupDraft.roster.push({
         tempId: `d_${draftTempSeq++}`,
         name: defaultName,
+        gender: idx % 2 === 0 ? 'M' : 'F',
         level: randomInt(setupDraft.minLevel, setupDraft.maxLevel),
         avatarIndex: idx,
         boundToTempId: null,
@@ -587,8 +809,10 @@
         bindOptionsHtml += `<option value="${other.tempId}" ${selected}>🔗 ${escapeHtml(other.name)}</option>`;
       });
 
+      const gender = p.gender === 'F' ? 'F' : 'M';
       row.innerHTML = `
         <span class="roster-idx">${idx + 1}</span>
+        <button type="button" class="btn-gender-toggle ${gender}" data-toggle-gender-idx="${idx}" title="點擊切換男／女">${gender === 'F' ? '♀' : '♂'}</button>
         <input type="text" class="roster-name-input" data-idx="${idx}" value="${escapeHtml(p.name)}" maxlength="10" aria-label="球員${idx + 1}姓名" />
         <div class="roster-level-wrap">
           <span class="lv-dot ${tier.rarity}" title="${tier.tierName}"></span>
@@ -690,6 +914,7 @@
       parsed.push({
         tempId: `d_${draftTempSeq++}`,
         name: cleaned.slice(0, 10),
+        gender: idx % 2 === 0 ? 'M' : 'F',
         level: level ?? randomInt(setupDraft.minLevel, setupDraft.maxLevel),
         avatarIndex: idx,
         boundToTempId: null,
@@ -710,15 +935,22 @@
 
     const preferredScene = loadSavedScene();
 
+    undoStack.length = 0;
+
     state = {
       started: true,
       courtCount: setupDraft.courtCount,
       players: setupDraft.roster.map((p, idx) => ({
         id: tempToRealId.get(p.tempId),
         name: p.name.trim() || `球友${idx + 1}`,
+        gender: p.gender === 'F' ? 'F' : 'M',
         level: clamp(Number(p.level) || 6, LEVEL_MIN, LEVEL_MAX),
         gamesPlayed: 0,
         totalPlaySec: 0,
+        wins: 0,
+        losses: 0,
+        paid: false,
+        lastFinishedAt: null,
         avatarIndex: p.avatarIndex ?? idx,
         resting: false,
         lastMatchSeq: 0,
@@ -739,6 +971,10 @@
       autoStartWhenFull: true,
       autoPromotePreQueue: true,
       optimizeComboTime: true,
+      avoidBackToBack: true,
+      preferMixedDoubles: false,
+      feePerPlayer: 200,
+      shuttleCount: 0,
       comboStats: { matchups: {}, pairs: {} },
       scene: preferredScene,
       matchHistory: [],
@@ -805,21 +1041,9 @@
     card.style.setProperty('--card-overlap', `${overlap}px`);
     card.style.setProperty('--base-z', String(index + 1));
 
-    const waitMatches = state.matchSeq - player.lastMatchSeq;
-    let waitText = '尚未上場';
-    let waitCls = 'fresh';
-    if (player.gamesPlayed > 0) {
-      if (player.totalPlaySec > 0) {
-        waitText = `累計 ${formatDuration(player.totalPlaySec)}`;
-        waitCls = waitMatches >= 2 ? 'fresh' : '';
-      } else if (waitMatches <= 0) {
-        waitText = '剛打完下場';
-        waitCls = '';
-      } else {
-        waitText = `已休 ${waitMatches} 場`;
-        waitCls = waitMatches >= 2 ? 'fresh' : '';
-      }
-    }
+    const restInfo = formatRestStatus(player);
+    const g = player.gender === 'F' ? 'F' : 'M';
+    const gSymbol = g === 'F' ? '♀' : '♂';
 
     card.innerHTML = `
       <div class="hs-card-frame">
@@ -837,11 +1061,11 @@
         </div>
         <div class="card-rarity-gem" style="background:${tier.gemColor}"></div>
         <div class="card-name-ribbon">
-          <div class="card-name-text">${escapeHtml(player.name)}</div>
+          <div class="card-name-text"><span class="gender-tag ${g}">${gSymbol}</span>${escapeHtml(player.name)}</div>
         </div>
         <div class="card-parchment">
           <div class="card-tier-label">${tier.shortTier}・Lv.${player.level}</div>
-          <div class="card-wait-label ${waitCls}">${waitText}</div>
+          <div class="card-wait-label ${restInfo.cls}" data-rest-player="${player.id}">${restInfo.text}</div>
         </div>
         ${partner ? `<div class="card-bind-pill" title="已綁定 ${escapeHtml(partner.name)}，排上場時會一同上場">🔗 綁 ${escapeHtml(partner.name)}</div>` : ''}
       </div>
@@ -877,6 +1101,9 @@
     el.dataset.courtId = courtId;
     el.dataset.slotIdx = String(slotIdx);
 
+    const g = player.gender === 'F' ? 'F' : 'M';
+    const gSymbol = g === 'F' ? '♀' : '♂';
+
     el.innerHTML = `
       <div class="minion-badge-lv" title="羽球等級 ${player.level}">${player.level}</div>
       <div class="minion-badge-played" title="已上場 ${player.gamesPlayed} 次">${player.gamesPlayed}</div>
@@ -885,7 +1112,7 @@
       </div>
       <div class="minion-info">
         <div class="minion-name">
-          ${escapeHtml(player.name)}${partner ? `<span class="minion-bind-tag" title="綁定：${escapeHtml(partner.name)}">🔗${escapeHtml(partner.name)}</span>` : ''}
+          <span class="gender-tag ${g}">${gSymbol}</span>${escapeHtml(player.name)}${partner ? `<span class="minion-bind-tag" title="綁定：${escapeHtml(partner.name)}">🔗${escapeHtml(partner.name)}</span>` : ''}
         </div>
         <div class="minion-sub">${tier.shortTier} Lv.${player.level}・已打${player.gamesPlayed}場</div>
       </div>
@@ -947,9 +1174,11 @@
     els.hudTotal.textContent = String(activePlayers);
     els.hudWaiting.textContent = String(waiting.length);
     els.hudMatches.textContent = String(state.matchHistory.length);
+    els.hudShuttles.textContent = String(state.shuttleCount || 0);
     els.hudHistoryCount.textContent = String(state.matchHistory.length);
     els.hudPreQueueCount.textContent = String(readyPreQueues);
     els.handCountNum.textContent = String(waiting.length);
+    updateUndoButton();
 
     els.togglePreQueueBtn.classList.toggle('is-open', state.preQueueOpen);
 
@@ -1435,7 +1664,7 @@
     const player = getPlayerById(playerId);
     if (!queue || !player) return;
 
-    // Remove player from any existing court or pre-queue slot
+    pushUndo(`預排 ${player.name}`);
     state.courts.forEach((c) => {
       if (c.slots.includes(playerId)) {
         c.slots = c.slots.map((id) => (id === playerId ? null : id));
@@ -1505,13 +1734,14 @@
 
     let targetCourt = specificCourt;
     if (!targetCourt) {
-      // Prefer completely empty non-playing court
       targetCourt = state.courts.find((c) => !c.isPlaying && c.slots.every((s) => !s));
     }
     if (!targetCourt) {
       showToast('目前沒有全空的球場，待有球場完賽將自動遞補！');
       return false;
     }
+
+    if (!specificCourt) pushUndo(`預排派上 ${targetCourt.name}`);
 
     targetCourt.slots = [...queue.slots];
     targetCourt.isPlaying = false;
@@ -1581,6 +1811,8 @@
     const player = getPlayerById(playerId);
     if (!court || !player) return;
 
+    pushUndo(`排入 ${player.name} 至 ${court.name}`);
+
     state.courts.forEach((c) => {
       if (c.slots.includes(playerId)) {
         c.slots = c.slots.map((id) => (id === playerId ? null : id));
@@ -1605,6 +1837,14 @@
     }
 
     renderAll();
+
+    // Hearthstone golden/rarity particle burst on the target court slot!
+    const placedSlotEl = document.querySelector(`.court-slot[data-court-id="${courtId}"][data-slot-idx="${slotIdx}"]`);
+    if (placedSlotEl) {
+      const tier = getTierInfo(player.level);
+      spawnParticlesAtElement(placedSlotEl, ['#ffe58a', tier.gemColor, '#ffffff'], 16);
+    }
+
     checkAutoStartAndAnnounce(court);
   }
 
@@ -1684,6 +1924,7 @@
       return;
     }
     if (action === 'clear') {
+      pushUndo(`清空 ${court.name}`);
       court.slots = [null, null, null, null];
       court.isPlaying = false;
       court.startedAt = null;
@@ -1723,24 +1964,69 @@
       return;
     }
     if (action === 'finish') {
-      finishCourtMatch(court);
+      openFinishMatchModal(court);
     }
   }
 
-  function finishCourtMatch(court) {
+  function openFinishMatchModal(court) {
     const playersOnCourt = court.slots.map((id) => getPlayerById(id)).filter(Boolean);
     if (!playersOnCourt.length) return;
-
-    state.matchSeq += 1;
-    const durationSec = court.startedAt ? Math.max(1, Math.round((Date.now() - court.startedAt) / 1000)) : 0;
+    pendingFinishCourtId = court.id;
 
     const teamA = [court.slots[0], court.slots[1]].map((id) => getPlayerById(id)).filter(Boolean);
     const teamB = [court.slots[2], court.slots[3]].map((id) => getPlayerById(id)).filter(Boolean);
+
+    const modeInfo = getCourtModeInfo(court.mode);
+    els.finishModalTitle.textContent = `🏆 ${court.name}（${modeInfo.icon}${modeInfo.label}）完賽記分`;
+    els.finishTeamANames.textContent = teamA.map((p) => p.name).join(' + ') || '—';
+    els.finishTeamBNames.textContent = teamB.map((p) => p.name).join(' + ') || '—';
+    els.finishScoreA.value = '21';
+    els.finishScoreB.value = '18';
+
+    sound.playClick();
+    els.finishMatchModal.classList.remove('hidden');
+  }
+
+  function finishCourtMatch(court, scoreData = null) {
+    const playersOnCourt = court.slots.map((id) => getPlayerById(id)).filter(Boolean);
+    if (!playersOnCourt.length) return;
+
+    pushUndo(`${court.name} 完賽下場`);
+
+    const courtEl = document.querySelector(`.court-board[data-court-id="${court.id}"]`);
+    if (courtEl) {
+      spawnParticlesAtElement(courtEl, ['#ffe58a', '#52e39a', '#ffae34', '#ffffff'], 28);
+    }
+
+    state.matchSeq += 1;
+    const finishedAtMs = Date.now();
+    const durationSec = court.startedAt ? Math.max(1, Math.round((finishedAtMs - court.startedAt) / 1000)) : 0;
+
+    const teamA = [court.slots[0], court.slots[1]].map((id) => getPlayerById(id)).filter(Boolean);
+    const teamB = [court.slots[2], court.slots[3]].map((id) => getPlayerById(id)).filter(Boolean);
+
+    let scoreA = null;
+    let scoreB = null;
+    let winner = null;
+    if (scoreData && Number.isFinite(scoreData.scoreA) && Number.isFinite(scoreData.scoreB)) {
+      scoreA = clamp(Math.round(scoreData.scoreA), 0, 99);
+      scoreB = clamp(Math.round(scoreData.scoreB), 0, 99);
+      if (scoreA > scoreB) {
+        winner = 'A';
+        teamA.forEach((p) => { p.wins = (p.wins || 0) + 1; });
+        teamB.forEach((p) => { p.losses = (p.losses || 0) + 1; });
+      } else if (scoreB > scoreA) {
+        winner = 'B';
+        teamB.forEach((p) => { p.wins = (p.wins || 0) + 1; });
+        teamA.forEach((p) => { p.losses = (p.losses || 0) + 1; });
+      }
+    }
 
     playersOnCourt.forEach((p) => {
       p.gamesPlayed += 1;
       p.totalPlaySec = (p.totalPlaySec || 0) + durationSec;
       p.lastMatchSeq = state.matchSeq;
+      p.lastFinishedAt = finishedAtMs;
     });
 
     recordComboDuration(playersOnCourt, teamA, teamB, durationSec);
@@ -1751,6 +2037,9 @@
       courtMode: court.mode === 'competitive' ? 'competitive' : 'fun',
       teamA: teamA.map((p) => `${p.name}(${p.level})`),
       teamB: teamB.map((p) => `${p.name}(${p.level})`),
+      scoreA,
+      scoreB,
+      winner,
       durationSec,
       finishedAt: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }),
     });
@@ -1761,10 +2050,10 @@
     court.lastAnnouncedSig = '';
 
     sound.playMatchFinish();
-    showToast(`🏆 ${court.name} 完賽！${playersOnCourt.length} 位球友上場次數 +1`);
+    const scoreSuffix = scoreA !== null ? `（${scoreA}:${scoreB}）` : '';
+    showToast(`🏆 ${court.name} 完賽${scoreSuffix}！${playersOnCourt.length} 位球友上場次數 +1`);
     renderAll();
 
-    // Auto-promote first ready Pre-Queue group onto this freshly vacated court!
     if (state.autoPromotePreQueue) {
       const readyIdx = state.preQueues.findIndex((q) => q.slots.filter(Boolean).length >= 2);
       if (readyIdx !== -1) {
@@ -1795,11 +2084,16 @@
 
     let candidates;
     const useTimeOpt = Boolean(state.optimizeComboTime);
+    const useAvoidB2B = Boolean(state.avoidBackToBack);
+    const useMixed = Boolean(state.preferMixedDoubles);
 
     if (mode === 'competitive') {
       const minPlayed = Math.min(...waiting.map((p) => p.gamesPlayed));
       const minSec = Math.min(...waiting.map((p) => p.totalPlaySec || 0));
       candidates = [...waiting].sort((a, b) => {
+        const aCool = useAvoidB2B && isPlayerCoolingDown(a) ? 1 : 0;
+        const bCool = useAvoidB2B && isPlayerCoolingDown(b) ? 1 : 0;
+        if (aCool !== bCool) return aCool - bCool;
         const aTier = a.gamesPlayed <= minPlayed + 1 && (!useTimeOpt || (a.totalPlaySec || 0) <= minSec + 420) ? 0 : 1;
         const bTier = b.gamesPlayed <= minPlayed + 1 && (!useTimeOpt || (b.totalPlaySec || 0) <= minSec + 420) ? 0 : 1;
         if (useTimeOpt) {
@@ -1809,6 +2103,9 @@
       });
     } else {
       candidates = [...waiting].sort((a, b) => {
+        const aCool = useAvoidB2B && isPlayerCoolingDown(a) ? 1 : 0;
+        const bCool = useAvoidB2B && isPlayerCoolingDown(b) ? 1 : 0;
+        if (aCool !== bCool) return aCool - bCool;
         if (useTimeOpt) {
           return (a.totalPlaySec || 0) - (b.totalPlaySec || 0) || a.gamesPlayed - b.gamesPlayed || a.lastMatchSeq - b.lastMatchSeq;
         }
@@ -1826,6 +2123,19 @@
       const b1 = fourPlayers[split[1][1]];
       const levelDiff = Math.abs((a0.level + a1.level) - (b0.level + b1.level));
       let cost = levelDiff * 95;
+
+      if (useAvoidB2B) {
+        fourPlayers.forEach((p) => {
+          if (isPlayerCoolingDown(p)) cost += 380;
+        });
+      }
+
+      if (useMixed) {
+        const teamAMixed = a0.gender !== a1.gender;
+        const teamBMixed = b0.gender !== b1.gender;
+        if (teamAMixed) cost -= 160;
+        if (teamBMixed) cost -= 160;
+      }
 
       if (useTimeOpt) {
         const matchupSec = getMatchupPlaySec([a0.id, a1.id, b0.id, b1.id]);
@@ -1863,8 +2173,8 @@
       [[0, 3], [1, 2]],
     ];
 
-    // If full 4-slot fill AND time optimization is enabled, search top eligible pool for lowest-repeat-time 4-player combo!
-    if (emptyIndices.length === 4 && useTimeOpt && candidates.length >= 4) {
+    // If full 4-slot fill AND (time optimization OR mixed doubles OR anti-back-to-back) is enabled, search top pool!
+    if (emptyIndices.length === 4 && (useTimeOpt || useMixed || useAvoidB2B) && candidates.length >= 4) {
       // Build atomic units: either [A, B] for waiting bound pairs or [A] for solo waiting players
       const units = [];
       const usedUnitIds = new Set();
@@ -2010,10 +2320,15 @@
 
   function autoFillCourt(court, silent = false) {
     if (court.isPlaying) return false;
+    if (!silent) pushUndo(`${court.name} 一鍵補位`);
     const mode = court.mode === 'competitive' ? 'competitive' : 'fun';
     const filled = fillSlotsSmartly(court.slots, mode);
     if (!filled) {
-      if (!silent) showToast('手牌區目前沒有等候中的球友');
+      if (!silent) {
+        undoStack.pop();
+        updateUndoButton();
+        showToast('手牌區目前沒有等候中的球友');
+      }
       return false;
     }
 
@@ -2023,14 +2338,16 @@
       sound.playDrop();
       showToast(`✨ ${court.name}（${info.icon}${info.label}）已智慧補位完成`);
       renderAll();
+      const boardEl = document.querySelector(`.court-board[data-court-id="${court.id}"]`);
+      if (boardEl) spawnParticlesAtElement(boardEl, ['#ffe58a', '#67e8f9', '#ffffff'], 18);
       checkAutoStartAndAnnounce(court);
     }
     return true;
   }
 
   function autoFillAllCourts() {
+    pushUndo('智慧排場');
     const filledCourts = [];
-    // Fill competitive courts first so top-level players route to competitive courts before fun courts
     const orderedCourts = [...state.courts].sort((a, b) => {
       const aComp = a.mode === 'competitive' ? 0 : 1;
       const bComp = b.mode === 'competitive' ? 0 : 1;
@@ -2049,6 +2366,8 @@
       renderAll();
       filledCourts.forEach((c) => checkAutoStartAndAnnounce(c));
     } else {
+      undoStack.pop();
+      updateUndoButton();
       showToast('目前沒有可補位的空場或等候球友');
     }
   }
@@ -2065,6 +2384,15 @@
         if (timerEl) {
           timerEl.textContent = formatDuration((Date.now() - court.startedAt) / 1000);
         }
+      });
+
+      // Live update resting/cooldown timers on hand cards
+      document.querySelectorAll('[data-rest-player]').forEach((el) => {
+        const p = getPlayerById(el.dataset.restPlayer);
+        if (!p || !p.lastFinishedAt) return;
+        const info = formatRestStatus(p);
+        el.textContent = info.text;
+        el.className = `card-wait-label ${info.cls}`;
       });
     }, 1000);
   }
@@ -2086,6 +2414,20 @@
     els.autoPromoteOffBtn.classList.toggle('active', !state.autoPromotePreQueue);
     els.optComboTimeOnBtn.classList.toggle('active', state.optimizeComboTime);
     els.optComboTimeOffBtn.classList.toggle('active', !state.optimizeComboTime);
+    els.avoidB2BOnBtn.classList.toggle('active', state.avoidBackToBack);
+    els.avoidB2BOffBtn.classList.toggle('active', !state.avoidBackToBack);
+    els.mixedPrefOnBtn.classList.toggle('active', state.preferMixedDoubles);
+    els.mixedPrefOffBtn.classList.toggle('active', !state.preferMixedDoubles);
+    renderFinanceBar();
+  }
+
+  function renderFinanceBar() {
+    const fee = state.feePerPlayer || 0;
+    const paidCount = state.players.filter((p) => p.paid).length;
+    const totalCount = state.players.length;
+    els.feePerPlayerInput.value = String(fee);
+    els.feeSummaryText.textContent = `已繳 ${paidCount}/${totalCount} 人（$${(paidCount * fee).toLocaleString()} / $${(totalCount * fee).toLocaleString()}）`;
+    els.modalShuttleCount.textContent = String(state.shuttleCount || 0);
   }
 
   function openRosterModal() {
@@ -2148,13 +2490,31 @@
         statusHtml = `<span class="mgr-status-tag" style="background:rgba(247,215,130,0.2);color:#ffe49c;">預排中</span>`;
       }
 
+      const g = p.gender === 'F' ? 'F' : 'M';
       row.innerHTML = `
+        <button type="button" class="btn-gender-toggle ${g} mgr-gender" title="點擊切換男／女">${g === 'F' ? '♀' : '♂'}</button>
         <input type="text" class="roster-name-input mgr-name" value="${escapeHtml(p.name)}" maxlength="10" />
         <select class="roster-level-select mgr-lv">${lvOpts}</select>
         <select class="roster-bind-select mgr-bind ${p.boundToId ? 'has-bind' : ''}" title="雙人綁定對象">${bindOpts}</select>
+        <button type="button" class="btn-pay-pill ${p.paid ? 'paid' : 'unpaid'} mgr-pay" title="切換繳費簽到狀態">${p.paid ? '💰已繳' : '未繳'}</button>
         <span class="mgr-meta">${p.gamesPlayed}場・${formatDuration(p.totalPlaySec || 0)}</span>
         ${statusHtml}
       `;
+
+      row.querySelector('.mgr-gender').addEventListener('click', () => {
+        p.gender = p.gender === 'F' ? 'M' : 'F';
+        sound.playClick();
+        renderRosterModalList();
+        renderAll();
+      });
+
+      row.querySelector('.mgr-pay').addEventListener('click', () => {
+        p.paid = !p.paid;
+        sound.playClick();
+        renderFinanceBar();
+        renderRosterModalList();
+        saveSession();
+      });
 
       row.querySelector('.mgr-name').addEventListener('change', (e) => {
         const val = e.target.value.trim();
@@ -2281,15 +2641,26 @@
   }
 
   function openHistoryModal() {
-    const sorted = [...state.players].sort((a, b) => (b.totalPlaySec || 0) - (a.totalPlaySec || 0) || b.gamesPlayed - a.gamesPlayed);
+    const sorted = [...state.players].sort((a, b) => {
+      const aRate = (a.wins || 0) + (a.losses || 0) > 0 ? (a.wins || 0) / ((a.wins || 0) + (a.losses || 0)) : -1;
+      const bRate = (b.wins || 0) + (b.losses || 0) > 0 ? (b.wins || 0) / ((b.wins || 0) + (b.losses || 0)) : -1;
+      return (b.wins || 0) - (a.wins || 0) || bRate - aRate || (b.totalPlaySec || 0) - (a.totalPlaySec || 0) || b.gamesPlayed - a.gamesPlayed;
+    });
+
+    const mvpId = sorted.length && (sorted[0].wins || 0) > 0 ? sorted[0].id : null;
+
     els.statsSummaryList.innerHTML = sorted
-      .map(
-        (p) => `
+      .map((p) => {
+        const totalScored = (p.wins || 0) + (p.losses || 0);
+        const rateText = totalScored > 0 ? `${p.wins}W-${p.losses}L (${Math.round(((p.wins || 0) / totalScored) * 100)}%)` : '';
+        const crown = p.id === mvpId ? `<span class="mvp-crown">👑 MVP</span>` : '';
+        const g = p.gender === 'F' ? '♀' : '♂';
+        return `
         <div class="stat-row">
-          <span><strong>${escapeHtml(p.name)}</strong> <small style="color:#8cd8ff">Lv.${p.level}</small></span>
+          <span>${crown}<span class="gender-tag ${p.gender === 'F' ? 'F' : 'M'}">${g}</span><strong>${escapeHtml(p.name)}</strong> <small style="color:#8cd8ff">Lv.${p.level}</small>${rateText ? ` <small style="color:#95f7c2">${rateText}</small>` : ''}</span>
           <span style="color:#ffd873;font-weight:900">${p.gamesPlayed} 場 <small style="color:#8ce2ff;margin-left:4px">${formatDuration(p.totalPlaySec || 0)}</small></span>
-        </div>`
-      )
+        </div>`;
+      })
       .join('');
 
     renderComboTimeList();
@@ -2300,16 +2671,19 @@
       els.matchHistoryList.innerHTML = state.matchHistory
         .map((m) => {
           const modeInfo = getCourtModeInfo(m.courtMode);
+          const scoreTag = m.scoreA !== null && m.scoreA !== undefined
+            ? `<span class="match-score-pill">${m.scoreA} : ${m.scoreB}</span>`
+            : '';
           return `
           <div class="match-item">
             <div class="match-item-top">
-              <span>#${m.seq} ${escapeHtml(m.courtName)}<span class="history-mode-tag ${modeInfo.id}">${modeInfo.icon} ${modeInfo.label}</span></span>
+              <span>#${m.seq} ${escapeHtml(m.courtName)}<span class="history-mode-tag ${modeInfo.id}">${modeInfo.icon} ${modeInfo.label}</span>${scoreTag}</span>
               <span>${m.finishedAt}（${formatDuration(m.durationSec)}）</span>
             </div>
             <div class="match-teams">
-              <span style="color:#72d2ff">${escapeHtml(m.teamA.join(' + ') || '—')}</span>
+              <span style="color:#72d2ff">${m.winner === 'A' ? '👑 ' : ''}${escapeHtml(m.teamA.join(' + ') || '—')}</span>
               <span style="color:#c9963b;margin:0 6px">VS</span>
-              <span style="color:#ff9285">${escapeHtml(m.teamB.join(' + ') || '—')}</span>
+              <span style="color:#ff9285">${m.winner === 'B' ? '👑 ' : ''}${escapeHtml(m.teamB.join(' + ') || '—')}</span>
             </div>
           </div>`;
         })
@@ -2425,7 +2799,18 @@
       showToast(`全部球友已設為 Lv.${mid}`);
     });
 
-    // Setup: Inline roster edits
+    // Setup: Inline roster edits (gender toggle, name, level, binding)
+    els.setupRosterList.addEventListener('click', (e) => {
+      const gBtn = e.target.closest('[data-toggle-gender-idx]');
+      if (!gBtn) return;
+      const idx = Number(gBtn.dataset.toggleGenderIdx);
+      if (setupDraft.roster[idx]) {
+        setupDraft.roster[idx].gender = setupDraft.roster[idx].gender === 'F' ? 'M' : 'F';
+        sound.playClick();
+        renderSetupRoster();
+      }
+    });
+
     els.setupRosterList.addEventListener('input', (e) => {
       if (e.target.classList.contains('roster-name-input')) {
         const idx = Number(e.target.dataset.idx);
@@ -2490,6 +2875,14 @@
     });
 
     // Arena HUD Controls
+    els.hudShuttleBtn.addEventListener('click', () => {
+      state.shuttleCount = (state.shuttleCount || 0) + 1;
+      sound.playClick();
+      showToast(`🏸 本場用球數 +1（目前累計 ${state.shuttleCount} 顆）`);
+      renderHud();
+      saveSession();
+    });
+
     els.sceneSelect.addEventListener('change', (e) => {
       sound.playClick();
       applyScene(e.target.value, { announceToast: true });
@@ -2502,11 +2895,12 @@
     });
 
     els.autoFillAllBtn.addEventListener('click', autoFillAllCourts);
+    els.undoBtn.addEventListener('click', performUndo);
     els.manageRosterBtn.addEventListener('click', () => { sound.playClick(); openRosterModal(); });
     els.historyBtn.addEventListener('click', () => { sound.playClick(); openHistoryModal(); });
     els.voiceToggleBtn.addEventListener('click', () => {
       const on = announcer.toggle();
-      els.voiceToggleBtn.textContent = on ? '📢 播報開' : '🔇 播報關';
+      els.voiceToggleBtn.textContent = on ? '📢' : '🔇';
       els.voiceToggleBtn.classList.toggle('btn-voice-on', on);
       els.voiceToggleBtn.classList.toggle('btn-voice-off', !on);
       showToast(on ? '📢 已開啟排場自動播報兩次' : '🔇 已關閉自動語音播報');
@@ -2515,9 +2909,32 @@
       const on = sound.toggle();
       els.soundToggleBtn.textContent = on ? '🔊' : '🔇';
     });
+    els.fullscreenBtn.addEventListener('click', () => {
+      sound.playClick();
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      els.fullscreenBtn.textContent = document.fullscreenElement ? '🗗' : '⛶';
+    });
     els.backToSetupBtn.addEventListener('click', () => {
       sound.playClick();
       openSetupView();
+    });
+
+    // Global Ctrl+Z Undo shortcut
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (state.started && undoStack.length) {
+          e.preventDefault();
+          performUndo();
+        }
+      }
     });
 
     // Pre-Queue Bar Controls
@@ -2600,6 +3017,85 @@
       showToast('⏱️ 已關閉：每組上場時間最佳化');
     });
 
+    els.avoidB2BOnBtn.addEventListener('click', () => {
+      state.avoidBackToBack = true;
+      sound.playClick();
+      renderManagerSettings();
+      saveSession();
+      showToast('🛡️ 已開啟：避免連打保護（剛下場者優先休息）');
+    });
+    els.avoidB2BOffBtn.addEventListener('click', () => {
+      state.avoidBackToBack = false;
+      sound.playClick();
+      renderManagerSettings();
+      saveSession();
+      showToast('🛡️ 已關閉：避免連打保護');
+    });
+
+    els.mixedPrefOnBtn.addEventListener('click', () => {
+      state.preferMixedDoubles = true;
+      sound.playClick();
+      renderManagerSettings();
+      saveSession();
+      showToast('💑 已開啟：智慧排場優先組成 1男1女 混雙');
+    });
+    els.mixedPrefOffBtn.addEventListener('click', () => {
+      state.preferMixedDoubles = false;
+      sound.playClick();
+      renderManagerSettings();
+      saveSession();
+      showToast('💑 已關閉：混雙偏好配對');
+    });
+
+    // Finance & Shuttle controls
+    els.feePerPlayerInput.addEventListener('change', (e) => {
+      state.feePerPlayer = clamp(Number(e.target.value) || 0, 0, 5000);
+      renderFinanceBar();
+      saveSession();
+    });
+    els.decShuttleBtn.addEventListener('click', () => {
+      state.shuttleCount = Math.max(0, (state.shuttleCount || 0) - 1);
+      sound.playClick();
+      renderFinanceBar();
+      renderHud();
+      saveSession();
+    });
+    els.incShuttleBtn.addEventListener('click', () => {
+      state.shuttleCount = (state.shuttleCount || 0) + 1;
+      sound.playClick();
+      renderFinanceBar();
+      renderHud();
+      saveSession();
+    });
+    els.copyLineReportMgrBtn.addEventListener('click', copyLineReport);
+    els.copyLineReportHistBtn.addEventListener('click', copyLineReport);
+
+    // Finish Match Quick Score Modal controls
+    els.finishMatchModal.querySelectorAll('[data-quick-score]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [a, b] = btn.dataset.quickScore.split(',');
+        els.finishScoreA.value = a;
+        els.finishScoreB.value = b;
+        sound.playClick();
+      });
+    });
+
+    els.finishSkipScoreBtn.addEventListener('click', () => {
+      const court = state.courts.find((c) => c.id === pendingFinishCourtId);
+      els.finishMatchModal.classList.add('hidden');
+      pendingFinishCourtId = null;
+      if (court) finishCourtMatch(court, null);
+    });
+
+    els.finishConfirmScoreBtn.addEventListener('click', () => {
+      const court = state.courts.find((c) => c.id === pendingFinishCourtId);
+      const scoreA = Number(els.finishScoreA.value);
+      const scoreB = Number(els.finishScoreB.value);
+      els.finishMatchModal.classList.add('hidden');
+      pendingFinishCourtId = null;
+      if (court) finishCourtMatch(court, { scoreA, scoreB });
+    });
+
     els.comboStatsTabs.addEventListener('click', (e) => {
       const btn = e.target.closest('.combo-tab');
       if (!btn) return;
@@ -2663,15 +3159,21 @@
     els.addPlayerForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = els.newPlayerName.value.trim();
+      const gender = els.newPlayerGender.value === 'F' ? 'F' : 'M';
       const level = clamp(Number(els.newPlayerLevel.value) || 7, LEVEL_MIN, LEVEL_MAX);
       if (!name) return;
 
       state.players.push({
         id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name: name.slice(0, 10),
+        gender,
         level,
         gamesPlayed: 0,
         totalPlaySec: 0,
+        wins: 0,
+        losses: 0,
+        paid: false,
+        lastFinishedAt: null,
         avatarIndex: state.players.length,
         resting: false,
         lastMatchSeq: 0,
@@ -2680,7 +3182,8 @@
 
       els.newPlayerName.value = '';
       sound.playDrop();
-      showToast(`已將【${name}】(Lv.${level}) 加入等候手牌！`);
+      showToast(`已將【${name}】(${gender === 'F' ? '♀' : '♂'} Lv.${level}) 加入等候手牌！`);
+      renderFinanceBar();
       renderRosterModalList();
       renderAll();
     });

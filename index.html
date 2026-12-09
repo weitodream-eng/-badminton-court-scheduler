@@ -173,7 +173,10 @@
           <span class="stat-pill">🏟️ <b id="hudCourts">2</b> 場</span>
           <span class="stat-pill">👥 <b id="hudTotal">12</b> 人</span>
           <span class="stat-pill waiting">🃏 等候 <b id="hudWaiting">12</b></span>
-          <span class="stat-pill matches">🏆 已完賽 <b id="hudMatches">0</b> 場</span>
+          <span class="stat-pill matches">🏆 完賽 <b id="hudMatches">0</b></span>
+          <button type="button" id="hudShuttleBtn" class="stat-pill stat-pill-btn" title="點擊 +1 顆用球（管理頁面可加減）">
+            🏸 用球 <b id="hudShuttles">0</b>
+          </button>
         </div>
       </div>
 
@@ -189,20 +192,26 @@
         <button type="button" id="togglePreQueueBtn" class="btn-hud btn-prequeue-toggle" title="展開或收合預排上場區">
           ⏳ 預排 (<span id="hudPreQueueCount">0</span>)
         </button>
-        <button type="button" id="autoFillAllBtn" class="btn-hud btn-hud-gold" title="依最少上場次數、雙人綁定與實力平衡自動排滿空場">
+        <button type="button" id="autoFillAllBtn" class="btn-hud btn-hud-gold" title="依最少上場次數、雙人綁定與場地模式自動排滿空場">
           ✨ 智慧排場
         </button>
-        <button type="button" id="manageRosterBtn" class="btn-hud" title="管理自動開打模式、雙人綁定、臨打加人或暫休">
-          ⚙️ 管理／綁定
+        <button type="button" id="undoBtn" class="btn-hud" disabled title="復原上一步操作 (Ctrl+Z)">
+          ↩️ 復原
         </button>
-        <button type="button" id="historyBtn" class="btn-hud" title="查看對戰與上場紀錄">
+        <button type="button" id="manageRosterBtn" class="btn-hud" title="管理開打模式、綁定、性別、收費、用球與臨打">
+          ⚙️ 管理
+        </button>
+        <button type="button" id="historyBtn" class="btn-hud" title="查看 MVP 戰績、組合時間與匯出 LINE 報表">
           📜 戰績 (<span id="hudHistoryCount">0</span>)
         </button>
         <button type="button" id="voiceToggleBtn" class="btn-hud btn-voice-on" title="排人上場自動語音播報兩次（開/關）">
-          📢 播報開
+          📢
         </button>
         <button type="button" id="soundToggleBtn" class="btn-hud btn-icon" title="音效開關" aria-label="音效開關">
           🔊
+        </button>
+        <button type="button" id="fullscreenBtn" class="btn-hud btn-icon" title="切換全螢幕模式（適合平板擺放球館桌面）" aria-label="切換全螢幕">
+          ⛶
         </button>
         <button type="button" id="backToSetupBtn" class="btn-hud btn-danger-soft" title="回到開局設定">
           ↺ 重設
@@ -282,8 +291,9 @@
     </section>
   </div>
 
-  <!-- Floating Drag Ghost Layer -->
+  <!-- Floating Drag Ghost Layer & Hearthstone FX Particle Layer -->
   <div id="dragLayer" class="drag-layer hidden"></div>
+  <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
 
   <!-- Live Voice Broadcast Banner (語音播報中提示條) -->
   <div id="broadcastBanner" class="broadcast-banner hidden" role="status" aria-live="polite">
@@ -338,11 +348,53 @@
               <button type="button" id="optComboTimeOffBtn" class="seg-btn">關閉</button>
             </div>
           </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>🛡️ 避免連打保護（剛下場冷卻）</strong>
+              <span>開啟後，智慧排場優先讓剛下場者先休息，避免連續上場過度疲勞</span>
+            </div>
+            <div class="seg-toggle" role="group" aria-label="避免連打保護">
+              <button type="button" id="avoidB2BOnBtn" class="seg-btn active">避免連打</button>
+              <button type="button" id="avoidB2BOffBtn" class="seg-btn">關閉</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>💑 混雙偏好配對（依性別男／女）</strong>
+              <span>開啟後，智慧排場優先組成 1 男 + 1 女的混雙搭檔（仍尊重雙人綁定）</span>
+            </div>
+            <div class="seg-toggle" role="group" aria-label="混雙偏好配對">
+              <button type="button" id="mixedPrefOnBtn" class="seg-btn">偏好混雙</button>
+              <button type="button" id="mixedPrefOffBtn" class="seg-btn active">不限性別</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fee Collection & Shuttle Counter Bar (收費簽到與用球統計) -->
+        <div class="finance-bar">
+          <div class="finance-group">
+            <label class="inline-fee">
+              💰 每人場費 $
+              <input type="number" id="feePerPlayerInput" min="0" max="5000" step="10" value="200" />
+            </label>
+            <span id="feeSummaryText" class="finance-summary">已繳 0/12 人（$0 / $2,400）</span>
+          </div>
+          <div class="finance-group">
+            <span class="shuttle-label">🏸 用球數：</span>
+            <button type="button" id="decShuttleBtn" class="btn-wood-sm">−</button>
+            <strong id="modalShuttleCount" class="shuttle-val">0</strong>
+            <button type="button" id="incShuttleBtn" class="btn-wood-sm">＋</button>
+            <button type="button" id="copyLineReportMgrBtn" class="btn-gold-sm" title="複製今日收費、用球與戰績文字報表貼到 LINE 群組">📋 複製 LINE 報表</button>
+          </div>
         </div>
 
         <div id="activeBindingsBar" class="active-bindings-bar hidden"></div>
         <form id="addPlayerForm" class="add-player-bar">
           <input type="text" id="newPlayerName" placeholder="輸入新球友姓名..." maxlength="10" required />
+          <select id="newPlayerGender" class="gender-select" aria-label="新球友性別">
+            <option value="M">♂ 男</option>
+            <option value="F">♀ 女</option>
+          </select>
           <label class="inline-lv">
             等級
             <input type="number" id="newPlayerLevel" min="1" max="18" value="7" required />
@@ -360,12 +412,15 @@
   <div id="historyModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-card modal-card-wide">
       <header class="modal-header">
-        <h2>📜 酒館戰績・組合對打時間與上場統計</h2>
-        <button type="button" class="modal-close" data-close="historyModal">✕</button>
+        <h2>📜 酒館戰績・MVP 榜・組合對打時間</h2>
+        <div class="modal-header-actions">
+          <button type="button" id="copyLineReportHistBtn" class="btn-gold-sm">📋 複製 LINE 報表</button>
+          <button type="button" class="modal-close" data-close="historyModal">✕</button>
+        </div>
       </header>
       <div class="modal-body history-layout-3">
         <div class="history-section">
-          <h3>👤 個人上場次數與總時間</h3>
+          <h3>👑 個人戰績・勝率與總時間</h3>
           <div id="statsSummaryList" class="stats-summary-list"></div>
         </div>
         <div class="history-section">
@@ -377,8 +432,46 @@
           <div id="comboTimeList" class="combo-time-list"></div>
         </div>
         <div class="history-section">
-          <h3>🏆 完賽場次紀錄</h3>
+          <h3>🏆 完賽場次與比分紀錄</h3>
           <div id="matchHistoryList" class="match-history-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: FINISH MATCH & QUICK SCORE (完賽簡易記分彈窗)
+       ========================================================= -->
+  <div id="finishMatchModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card finish-score-card">
+      <header class="modal-header">
+        <h2 id="finishModalTitle">🏆 完賽下場・記錄比分</h2>
+        <button type="button" class="modal-close" data-close="finishMatchModal">✕</button>
+      </header>
+      <div class="modal-body">
+        <p class="score-subtitle">選填本場比分以累計勝率與 MVP 榜，或直接略過記分下場：</p>
+        <div class="score-board">
+          <div class="score-team team-a">
+            <div class="score-team-label">藍方</div>
+            <div id="finishTeamANames" class="score-team-names">—</div>
+            <input type="number" id="finishScoreA" class="score-input" min="0" max="99" value="21" aria-label="藍方得分" />
+          </div>
+          <div class="score-vs">:</div>
+          <div class="score-team team-b">
+            <div class="score-team-label">紅方</div>
+            <div id="finishTeamBNames" class="score-team-names">—</div>
+            <input type="number" id="finishScoreB" class="score-input" min="0" max="99" value="18" aria-label="紅方得分" />
+          </div>
+        </div>
+        <div class="quick-score-presets">
+          <button type="button" class="btn-wood-sm" data-quick-score="21,15">藍勝 21:15</button>
+          <button type="button" class="btn-wood-sm" data-quick-score="21,18">藍勝 21:18</button>
+          <button type="button" class="btn-wood-sm" data-quick-score="18,21">紅勝 18:21</button>
+          <button type="button" class="btn-wood-sm" data-quick-score="15,21">紅勝 15:21</button>
+        </div>
+        <div class="finish-modal-footer">
+          <button type="button" id="finishSkipScoreBtn" class="btn-wood">略過記分直接下場</button>
+          <button type="button" id="finishConfirmScoreBtn" class="btn-hero-start btn-score-save">🏆 儲存比分並下場</button>
         </div>
       </div>
     </div>
