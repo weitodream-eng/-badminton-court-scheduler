@@ -41,7 +41,9 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   font-family: var(--font-main);
   color: #f8eed9;
   background: radial-gradient(circle at 50% 42%, #4a2d1b 0%, #24130a 65%, #120905 100%);
@@ -716,6 +718,8 @@ button {
 .app-shell {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2574,7 +2578,7 @@ body[data-scene="colosseum"] .side-menu-header {
     box-shadow 0.2s ease,
     filter 0.16s ease;
   z-index: var(--base-z, 1);
-  touch-action: none;
+  touch-action: pan-x;
 }
 
 .hs-card:first-child {
@@ -3669,37 +3673,337 @@ body[data-scene="colosseum"] .side-menu-header {
 }
 
 /* ==========================================================================
-   RESPONSIVE COMPACT LANDSCAPE (Tablets & Mobile Landscape)
+   RESPONSIVE: TABLET, MOBILE LANDSCAPE & MOBILE PORTRAIT
    ========================================================================== */
+
+/* Compact Desktop / Tablet Landscape */
 @media (max-height: 640px) {
   :root {
-    --card-w: 96px;
-    --card-h: 132px;
-    --hud-h: 42px;
+    --card-w: 92px;
+    --card-h: 126px;
+    --hud-h: 40px;
   }
 
   .tavern-hud { height: var(--hud-h); }
-  .hand-dock { height: 154px; grid-template-columns: 142px minmax(0, 1fr) 150px; }
-  .card-portrait-wrap { width: 58px; height: 54px; margin-top: 3px; }
+  .hand-dock { height: 146px; grid-template-columns: 124px minmax(0, 1fr) 136px; }
+  .card-portrait-wrap { width: 54px; height: 50px; margin-top: 3px; }
   .card-name-text { font-size: 11px; }
   .hs-card:hover, .hs-card.is-selected {
-    transform: translateY(-42px) scale(1.36) rotate(0deg) !important;
+    transform: translateY(-38px) scale(1.32) rotate(0deg) !important;
   }
   .board-minion { padding: 3px 6px; }
   .minion-avatar { width: 28px; height: 28px; }
   .minion-name { font-size: 12px; }
 }
 
-@media (max-width: 900px) {
-  .hud-stats { display: none; }
-  .scene-wing { width: 42px; opacity: 0.42; }
-  .arena-stage { padding: 6px 10px; }
-  .prequeue-bar { grid-template-columns: 1fr; gap: 6px; }
+/* Shared Mobile Modal & Setup Screen Optimization (Phone Portrait & Landscape) */
+@media (max-width: 920px), (max-height: 540px) {
+  .scene-wing { display: none !important; }
+  .arena-stage { padding: 5px max(8px, env(safe-area-inset-left)) 4px max(8px, env(safe-area-inset-right)); }
+
+  /* Full-screen cleanly scrollable Setup Screen */
+  .setup-screen { padding: 0; }
+  .setup-panel {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    border: none;
+  }
+  .setup-header { padding: 10px 14px; }
+  .brand-crest h1 { font-size: 17px; }
+  .brand-crest .subtitle { display: none; }
+  .crest-gem { width: 34px; height: 34px; font-size: 17px; }
+  .setup-grid {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .setup-params { overflow: visible; padding-right: 0; flex-shrink: 0; }
+  .setup-roster { overflow: visible; flex-shrink: 0; }
+  .setup-roster-list {
+    overflow: visible;
+    max-height: none;
+    grid-template-columns: 1fr;
+    padding-right: 0;
+  }
+  .setup-footer {
+    padding: 9px 12px calc(9px + env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .setup-summary { font-size: 12px; }
+  .btn-hero-start { padding: 9px 18px; font-size: 14px; white-space: nowrap; }
+
+  /* Mobile-friendly Modals */
+  .modal-overlay { padding: 6px; }
+  .modal-card, .modal-card-wide {
+    width: 100%;
+    max-height: 94dvh;
+    border-radius: 13px;
+  }
+  .modal-header { padding: 10px 12px; }
+  .modal-header h2 { font-size: 14px; }
+  .modal-body { padding: 10px 12px; -webkit-overflow-scrolling: touch; }
+  .modal-roster-list { grid-template-columns: 1fr; }
+  .mgr-row { flex-wrap: wrap; gap: 6px; padding: 8px; }
+  .mgr-row .roster-name-input { min-width: 96px; flex: 1 1 96px; }
+  .add-player-bar { flex-wrap: wrap; }
+  .add-player-bar input[type="text"] { flex: 1 1 140px; }
+  .finance-bar { padding: 8px 10px; gap: 8px; }
+
+  /* Compact Pre-Queue bar */
+  .prequeue-bar {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 5px 8px;
+  }
   .prequeue-sub { display: none; }
-  .setup-grid { grid-template-columns: 1fr; overflow-y: auto; }
-  .setup-roster-list { grid-template-columns: 1fr; max-height: 220px; }
-  .hand-dock { grid-template-columns: 122px minmax(0, 1fr) 128px; padding: 0 8px 6px; }
-  .card-legend-mini { display: none; }
+  .prequeue-slot { height: 34px; }
+  .prequeue-actions { justify-content: flex-end; }
+}
+
+/* Mobile Landscape (e.g., iPhone 844x390, Android 915x412) */
+@media (max-height: 540px) and (orientation: landscape) {
+  :root {
+    --hud-h: 36px;
+    --card-w: 74px;
+    --card-h: 100px;
+  }
+
+  .tavern-hud { padding: 0 max(10px, env(safe-area-inset-left)); }
+  .hud-title { font-size: 13px; }
+  .hud-emblem { width: 22px; height: 22px; font-size: 12px; }
+  .stat-pill { font-size: 10px; padding: 2px 7px; }
+  .btn-hamburger { height: 28px; padding: 0 10px; }
+  .hamburger-text { font-size: 12px; }
+
+  .arena-table-rim { padding: 5px 6px; border-radius: 12px; }
+
+  /* Keep 1-2 courts side by side, 3-6 courts horizontally swipeable so none ever crush vertically! */
+  .courts-grid[data-courts="1"] {
+    grid-template-columns: minmax(300px, 540px);
+  }
+  .courts-grid[data-courts="1"] .court-board,
+  .courts-grid[data-courts="2"] .court-board {
+    height: 100%;
+  }
+  .courts-grid[data-courts="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .courts-grid[data-courts="3"],
+  .courts-grid[data-courts="4"],
+  .courts-grid[data-courts="5"],
+  .courts-grid[data-courts="6"] {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    gap: 8px;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+  .courts-grid[data-courts="3"] .court-board,
+  .courts-grid[data-courts="4"] .court-board,
+  .courts-grid[data-courts="5"] .court-board,
+  .courts-grid[data-courts="6"] .court-board {
+    flex: 0 0 min(360px, 76vw);
+    height: 100%;
+    scroll-snap-align: center;
+  }
+
+  .court-header { padding: 3px 7px; }
+  .court-name { font-size: 12px; }
+  .court-status-badge { display: none; }
+  .court-surface { margin: 3px 5px; padding: 4px; gap: 3px; }
+  .court-footer { padding: 3px 6px; }
+  .btn-court { padding: 3px 7px; font-size: 10px; }
+
+  .board-minion { padding: 2px 5px; gap: 4px; max-height: 54px; }
+  .minion-avatar { width: 24px; height: 24px; border-width: 1.5px; }
+  .minion-name { font-size: 11px; }
+  .minion-sub { display: none; }
+  .minion-badge-lv, .minion-badge-played { min-width: 17px; height: 17px; font-size: 9px; top: -5px; }
+  .minion-remove-btn { width: 18px; height: 18px; font-size: 10px; }
+
+  /* Spacious Bottom Hand Dock for Mobile Landscape */
+  .hand-dock {
+    height: 110px;
+    grid-template-columns: 66px minmax(0, 1fr);
+    padding: 0 max(8px, env(safe-area-inset-left)) 4px;
+  }
+  .hand-side-panel.right { display: none; }
+  .hand-side-panel.left { gap: 4px; padding-bottom: 2px; }
+  .deck-counter { padding: 3px 7px; gap: 4px; }
+  .deck-label { font-size: 10px; }
+  .deck-counter strong { font-size: 15px; }
+  .sort-pills { gap: 2px; }
+  .sort-pill { padding: 2px 6px; font-size: 10px; }
+
+  .hand-viewport {
+    padding: 76px 14px 4px;
+    margin-top: -76px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .hand-scroll-btn { bottom: 32px; width: 24px; height: 42px; font-size: 18px; }
+
+  .hs-card { border-radius: 10px; }
+  .hs-card-frame { padding: 4px; border-radius: 10px; }
+  .card-badge-level, .card-badge-played { width: 23px; height: 23px; top: -6px; }
+  .card-badge-level { left: -6px; }
+  .card-badge-played { right: -6px; }
+  .card-badge-level .badge-val, .card-badge-played .badge-val { font-size: 11px; }
+  .card-badge-level .badge-tiny, .card-badge-played .badge-tiny { display: none; }
+  .card-portrait-wrap { width: 42px; height: 38px; margin-top: 2px; border-width: 1.5px; }
+  .card-rarity-gem { width: 7px; height: 9px; margin-top: -4px; }
+  .card-name-ribbon { padding: 1px 4px; margin-top: 1px; }
+  .card-name-text { font-size: 10px; }
+  .card-parchment { margin-top: 2px; padding: 1px 2px; }
+  .card-tier-label { display: none; }
+  .card-wait-label { font-size: 8px; }
+  .card-bind-pill { font-size: 8px; padding: 0 5px; bottom: -6px; }
+
+  .hs-card:hover {
+    /* On touch devices avoid sticky hover jump; enlargement triggers cleanly on .is-selected */
+    transform: translateY(var(--fan-y, 0px)) rotate(var(--fan-rot, 0deg));
+  }
+  .hs-card.is-selected {
+    transform: translateY(-28px) scale(1.26) rotate(0deg) !important;
+  }
+}
+
+/* Mobile Portrait (e.g., iPhone 390x844, Android 412x915) — First-Class Vertical Experience! */
+@media (max-width: 768px) and (orientation: portrait) {
+  :root {
+    --hud-h: 44px;
+    --card-w: 84px;
+    --card-h: 118px;
+  }
+
+  .tavern-hud { padding: 0 10px; }
+  .hud-stats { gap: 4px; }
+  .stat-pill { font-size: 10px; padding: 2px 6px; }
+  .stat-pill:nth-child(1),
+  .stat-pill:nth-child(2) { display: none; } /* Keep 等候, 完賽, 用球 on narrow top bar */
+  .hud-title { font-size: 14px; }
+
+  .arena-stage { padding: 6px 8px 4px; }
+  .arena-table-rim {
+    padding: 7px;
+    border-radius: 14px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  /* Stack courts vertically 1-per-row so every court is full-width and effortless to tap/drop! */
+  .courts-grid,
+  .courts-grid[data-courts="1"],
+  .courts-grid[data-courts="2"],
+  .courts-grid[data-courts="3"],
+  .courts-grid[data-courts="4"],
+  .courts-grid[data-courts="5"],
+  .courts-grid[data-courts="6"] {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: auto;
+    width: 100%;
+    padding-bottom: 6px;
+  }
+
+  .courts-grid[data-courts="1"] .court-board,
+  .courts-grid[data-courts="2"] .court-board,
+  .courts-grid[data-courts="3"] .court-board,
+  .courts-grid[data-courts="4"] .court-board,
+  .courts-grid[data-courts="5"] .court-board,
+  .courts-grid[data-courts="6"] .court-board {
+    width: 100%;
+    height: 222px;
+    flex-shrink: 0;
+  }
+
+  .court-header { padding: 5px 8px; }
+  .court-status-badge { display: none; }
+  .board-minion { padding: 3px 6px; gap: 5px; }
+  .minion-avatar { width: 28px; height: 28px; }
+  .minion-name { font-size: 12px; }
+  .minion-sub { display: none; }
+
+  /* Portrait Hand Dock: Full-width hand + slim horizontal sort bar on top */
+  .hand-dock {
+    height: 158px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-end;
+    padding: 4px 6px 6px;
+    gap: 2px;
+  }
+  .hand-side-panel.right { display: none; }
+  .hand-side-panel.left {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 2px;
+    width: 100%;
+  }
+  .deck-counter { padding: 2px 9px; gap: 5px; }
+  .deck-counter strong { font-size: 16px; }
+  .sort-pills {
+    flex-direction: row;
+    max-width: none;
+    width: auto;
+    gap: 4px;
+  }
+  .sort-pill { padding: 3px 8px; font-size: 11px; text-align: center; }
+
+  .hand-center-area {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+  }
+  .hand-viewport {
+    padding: 88px 16px 4px;
+    margin-top: -88px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .hand-scroll-btn { bottom: 38px; width: 26px; height: 46px; font-size: 20px; }
+
+  .hs-card-frame { padding: 4px; }
+  .card-badge-level, .card-badge-played { width: 26px; height: 26px; top: -7px; }
+  .card-badge-level .badge-val, .card-badge-played .badge-val { font-size: 12px; }
+  .card-portrait-wrap { width: 48px; height: 44px; margin-top: 2px; }
+  .card-name-text { font-size: 11px; }
+  .card-tier-label { font-size: 9px; }
+  .card-wait-label { font-size: 8.5px; }
+
+  .hs-card:hover {
+    transform: translateY(var(--fan-y, 0px)) rotate(var(--fan-rot, 0deg));
+  }
+  .hs-card.is-selected {
+    transform: translateY(-34px) scale(1.28) rotate(0deg) !important;
+  }
+
+  /* Settings rows stack nicely on narrow phones */
+  .setting-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .seg-toggle { width: 100%; }
+  .score-board { gap: 6px; }
+  .score-input { width: 68px; height: 40px; font-size: 20px; }
+  .broadcast-banner { max-width: 95vw; padding: 6px 10px; font-size: 11px; }
+  .broadcast-text { font-size: 11px; }
 }
 
 /* ==========================================================================

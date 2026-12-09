@@ -65,6 +65,7 @@
     active: false,
     pending: false,
     pointerId: null,
+    pointerType: 'mouse',
     playerId: null,
     sourceType: null, // 'hand' | 'slot' | 'prequeue'
     sourceCourtId: null,
@@ -79,6 +80,10 @@
     hoveredTargetEl: null,
     hoveredHandDock: false,
   };
+
+  function isCompactMobile() {
+    return window.innerWidth <= 900 || window.innerHeight <= 540;
+  }
 
   let lastHoverSoundAt = 0;
   let timerInterval = null;
@@ -971,7 +976,7 @@
       })),
       preQueues: [createEmptyPreQueue()],
       activePreQueueIdx: 0,
-      preQueueOpen: true,
+      preQueueOpen: !isCompactMobile(),
       autoStartWhenFull: true,
       autoPromotePreQueue: true,
       optimizeComboTime: true,
@@ -991,6 +996,9 @@
   }
 
   function enterArenaView() {
+    if (window.innerHeight <= 520) {
+      state.preQueueOpen = false;
+    }
     els.setupScreen.classList.add('hidden');
     els.arenaApp.classList.remove('hidden');
     applyScene(state.scene);
@@ -1034,11 +1042,12 @@
 
     const mid = (total - 1) / 2;
     const offset = index - mid;
-    const useFan = total <= 14;
+    const compact = isCompactMobile();
+    const useFan = !compact && total <= 14;
     const maxAngle = total <= 6 ? 2.4 : total <= 10 ? 1.8 : 1.15;
     const rot = useFan ? clamp(offset * maxAngle, -11, 11) : 0;
     const archY = useFan ? Math.min(18, Math.abs(offset) * Math.abs(offset) * 0.75) : 0;
-    const overlap = total <= 7 ? 4 : total <= 11 ? -10 : total <= 16 ? -18 : -14;
+    const overlap = compact ? 5 : (total <= 7 ? 4 : total <= 11 ? -10 : total <= 16 ? -18 : -14);
 
     card.style.setProperty('--fan-rot', `${rot.toFixed(2)}deg`);
     card.style.setProperty('--fan-y', `${archY.toFixed(1)}px`);
@@ -1446,6 +1455,7 @@
     drag.pending = true;
     drag.active = false;
     drag.pointerId = ev.pointerId;
+    drag.pointerType = ev.pointerType || 'mouse';
     drag.playerId = playerId;
     drag.sourceType = sourceType;
     drag.sourceCourtId = sourceCourtId;
@@ -1505,8 +1515,10 @@
     drag.tilt = drag.tilt * 0.68 + targetTilt * 0.32;
 
     const tx = x - cardW / 2;
-    const ty = y - cardH / 2 - 14;
-    drag.ghostEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(1.22) rotate(${drag.tilt.toFixed(1)}deg)`;
+    const touchLift = drag.pointerType === 'touch' ? cardH * 0.38 : 14;
+    const ty = y - cardH / 2 - touchLift;
+    const scale = drag.pointerType === 'touch' ? 1.16 : 1.22;
+    drag.ghostEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale}) rotate(${drag.tilt.toFixed(1)}deg)`;
   }
 
   function onGlobalPointerMove(ev) {
@@ -1516,8 +1528,20 @@
     const dx = ev.clientX - drag.startX;
     const dy = ev.clientY - drag.startY;
 
-    if (drag.pending && Math.hypot(dx, dy) > 6) {
-      beginDragVisual(ev);
+    if (drag.pending) {
+      if (drag.pointerType === 'touch' && drag.sourceType === 'hand') {
+        // Horizontal swipe in hand -> let browser scroll hand natively!
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          resetDragState();
+          return;
+        }
+        // Upward pull from hand -> pick up card into drag mode!
+        if (dy < -12 && Math.abs(dy) >= Math.abs(dx) * 0.85) {
+          beginDragVisual(ev);
+        }
+      } else if (Math.hypot(dx, dy) > 7) {
+        beginDragVisual(ev);
+      }
     }
 
     if (!drag.active) return;
@@ -1526,8 +1550,13 @@
     drag.lastX = ev.clientX;
     positionGhost(ev.clientX, ev.clientY, vx);
 
-    const hitEl = document.elementFromPoint(ev.clientX, ev.clientY);
-    const targetEl = hitEl ? hitEl.closest('.court-slot, .prequeue-slot') : null;
+    // On touch, probe both exact fingertip and slightly above fingertip for forgiving drop targeting
+    let hitEl = document.elementFromPoint(ev.clientX, ev.clientY);
+    let targetEl = hitEl ? hitEl.closest('.court-slot, .prequeue-slot') : null;
+    if (!targetEl && drag.pointerType === 'touch') {
+      const aboveEl = document.elementFromPoint(ev.clientX, Math.max(0, ev.clientY - 26));
+      targetEl = aboveEl ? aboveEl.closest('.court-slot, .prequeue-slot') : null;
+    }
 
     if (drag.hoveredTargetEl && drag.hoveredTargetEl !== targetEl) {
       drag.hoveredTargetEl.classList.remove('is-drag-over');
@@ -2698,12 +2727,10 @@
   }
 
   // =========================================================================
-  // ORIENTATION CHECK
+  // ORIENTATION CHECK (Both Portrait & Landscape are now first-class!)
   // =========================================================================
   function checkOrientation() {
-    if (portraitDismissed) return;
-    const isNarrowPortrait = window.innerHeight > window.innerWidth && window.innerWidth < 680;
-    els.portraitHint.classList.toggle('hidden', !isNarrowPortrait);
+    els.portraitHint.classList.add('hidden');
   }
 
   // =========================================================================
@@ -2727,9 +2754,14 @@
       portraitDismissed = true;
       els.portraitHint.classList.add('hidden');
     });
+    let resizeTimer = null;
     window.addEventListener('resize', () => {
       checkOrientation();
       updateHandScrollButtons();
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (state.started) renderHand();
+      }, 140);
     });
 
     // Setup: Court count pills
@@ -3195,9 +3227,12 @@
       }
     });
 
-    // Global Pointer Drag Handlers
+    // Global Pointer Drag Handlers + iOS touchmove lock during active card drag
     window.addEventListener('pointermove', onGlobalPointerMove);
     window.addEventListener('pointerup', onGlobalPointerUp);
+    window.addEventListener('touchmove', (e) => {
+      if (drag.active) e.preventDefault();
+    }, { passive: false });
     window.addEventListener('pointercancel', () => {
       if (drag.active || drag.pending) {
         resetDragState();
