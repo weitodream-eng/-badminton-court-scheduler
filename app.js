@@ -2878,7 +2878,7 @@
       }
     });
 
-    // Hamburger Sidebar Menu (漢堡選單直列側邊欄)
+    // Hamburger Sidebar Menu (漢堡選單直列側邊欄：再點擊漢堡按鈕可收合)
     const openSideMenu = () => {
       sound.playClick();
       els.sideMenuBackdrop.classList.remove('hidden');
@@ -2886,6 +2886,7 @@
         els.sideMenuBackdrop.classList.add('is-open');
         els.sideMenuDrawer.classList.add('is-open');
       });
+      els.hamburgerMenuBtn.classList.add('is-open');
       els.hamburgerMenuBtn.setAttribute('aria-expanded', 'true');
       els.sideMenuDrawer.setAttribute('aria-hidden', 'false');
     };
@@ -2893,6 +2894,7 @@
     const closeSideMenu = () => {
       els.sideMenuBackdrop.classList.remove('is-open');
       els.sideMenuDrawer.classList.remove('is-open');
+      els.hamburgerMenuBtn.classList.remove('is-open');
       els.hamburgerMenuBtn.setAttribute('aria-expanded', 'false');
       els.sideMenuDrawer.setAttribute('aria-hidden', 'true');
       setTimeout(() => {
@@ -2904,6 +2906,7 @@
 
     els.hamburgerMenuBtn.addEventListener('click', () => {
       if (els.sideMenuDrawer.classList.contains('is-open')) {
+        sound.playClick();
         closeSideMenu();
       } else {
         openSideMenu();

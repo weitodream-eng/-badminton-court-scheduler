@@ -25,6 +25,7 @@
 
   --card-w: 112px;
   --card-h: 156px;
+  --hud-h: 48px;
 
   --font-main: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-num: 'Cinzel', 'Noto Sans TC', serif;
@@ -725,7 +726,7 @@ button {
 
 /* Top HUD Bar */
 .tavern-hud {
-  height: 48px;
+  height: var(--hud-h);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -734,7 +735,8 @@ button {
   background: linear-gradient(180deg, #3c2314 0%, #24140b 100%);
   border-bottom: 2px solid var(--brass-dark);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-  z-index: 30;
+  position: relative;
+  z-index: 330;
 }
 
 .hud-left, .hud-actions {
@@ -913,6 +915,21 @@ button {
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
+.btn-hamburger.is-open {
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 12px rgba(247, 215, 130, 0.42);
+}
+
+.btn-hamburger.is-open .hamburger-lines i:nth-child(1) {
+  transform: translateY(5.5px) rotate(45deg);
+}
+.btn-hamburger.is-open .hamburger-lines i:nth-child(2) {
+  opacity: 0;
+}
+.btn-hamburger.is-open .hamburger-lines i:nth-child(3) {
+  transform: translateY(-5.5px) rotate(-45deg);
+}
+
 .hamburger-text {
   font-size: 13px;
   font-weight: 800;
@@ -921,7 +938,10 @@ button {
 
 .side-menu-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--hud-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 310;
   background: rgba(8, 4, 2, 0.56);
   backdrop-filter: blur(2px);
@@ -935,7 +955,7 @@ button {
 
 .side-menu-drawer {
   position: fixed;
-  top: 0;
+  top: var(--hud-h);
   right: 0;
   bottom: 0;
   width: min(276px, 84vw);
@@ -3655,9 +3675,10 @@ body[data-scene="colosseum"] .side-menu-header {
   :root {
     --card-w: 96px;
     --card-h: 132px;
+    --hud-h: 42px;
   }
 
-  .tavern-hud { height: 42px; }
+  .tavern-hud { height: var(--hud-h); }
   .hand-dock { height: 154px; grid-template-columns: 142px minmax(0, 1fr) 150px; }
   .card-portrait-wrap { width: 58px; height: 54px; margin-top: 3px; }
   .card-name-text { font-size: 11px; }
